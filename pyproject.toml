@@ -1,0 +1,39 @@
+[project]
+name = "building-year"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "MiguelUrenaPliego", email = "miguel.urena.pliego@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "geopandas>=0.14",
+    "shapely>=2.0",
+    "pyproj>=3.6",
+    "rasterio>=1.3",
+    "rioxarray>=0.15",
+    "xarray>=2024.1",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "pystac-client>=0.8",
+    "planetary-computer>=1.0",
+    "odc-stac>=0.3",
+    "requests>=2.31",
+    "pyyaml>=6.0",
+    "folium>=0.16",
+    "branca>=0.7",
+    "tqdm>=4.66",
+    "matplotlib>=3.8",
+    "affine>=2.4",
+    "pystac>=1.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.23,<0.12.0"]
+build-backend = "uv_build"

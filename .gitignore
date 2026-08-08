@@ -1,0 +1,28 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Pipeline outputs and raster caches: keep the interactive map(s) as a
+# checked-in example artifact, ignore everything else generated at runtime
+# (GeoPackage/CSV results, raster cache).
+examples/output/**
+!examples/output/**/
+!examples/output/**/interactive_map.html
+.pytest_cache/
+
+# Local API keys, never committed
+api_keys.json
+
+# Local-hosting instructions reference machine-specific paths/ports and
+# are not meant to be published with the rest of the docs.
+docs/hosting.md
+
+# Original task prompt materials, not part of the published package
+original_prompt/**

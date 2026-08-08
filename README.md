@@ -1,0 +1,156 @@
+# building_year
+
+Assigns, to every polygon in a user-supplied building footprint layer:
+
+- A **first-urbanization year**, estimated independently from two global
+  remote-sensing products: **WSF Evolution** (DLR) and **GHS-BUILT-S /
+  GHSL** (JRC).
+- A **change history**: whether a detectable change occurred, in which
+  year(s), and the most probable type of change (`new_construction`,
+  `demolition`, `rehabilitation`, `indeterminate`), estimated from an
+  annual Landsat + Sentinel-2 spectral-index time series.
+- An interactive **folium map** coloring every building by either year,
+  with a background-map dropdown, an opacity slider, and a year slider
+  that highlights buildings that changed in the selected year.
+
+Building footprints are **never downloaded** by this package — they must
+always be supplied as a local vector file. Every other product (WSF,
+GHSL, Landsat, Sentinel-2) is downloaded on demand and cropped to the
+buffered convex hull of the input footprints, so bandwidth and memory use
+scale with the study area, not with the size of the global source data.
+
+## Documentation
+
+This README covers installation and a quick start. For details, see
+**[docs/](docs/README.md)**:
+
+- **[docs/methodology.md](docs/methodology.md)** — every formula, threshold,
+  and data source used, section by section.
+- **[docs/api_reference.md](docs/api_reference.md)** — every public module,
+  function and class.
+- **[docs/example.md](docs/example.md)** — a full walkthrough of the San
+  Jose example, including the interactive map.
+
+## Important scientific caveats
+
+Read before trusting the output:
+
+1. WSF and GHSL estimate the year a **30 m / 100 m raster cell** was first
+   detected as built-up land cover — **not** a cadastral construction
+   date. Several nearby buildings sharing a cell will get the same year.
+2. WSF (`first_construction_wsf`) and GHSL (`first_construction_ghsl`) are
+   kept as **independent** columns; the pipeline never silently picks one
+   over the other. A `first_construction_consensus` column is provided
+   only when both agree within 10 years, and is a diagnostic, not an
+   authoritative result.
+3. Small buildings smaller than one raster pixel are flagged
+   (`mixed_pixel_flag` for change rasters); their estimates are less
+   reliable because the pixel mixes signal from surrounding land cover.
+4. The `change_year` field is a **convention**: when only the start/end of
+   a persistent break interval is known, `change_year` is set to the
+   interval's end year and `change_year_uncertainty` records the interval
+   width. When only a first and a last observation exist at all,
+   `change_year` is left null and `change_year_status="interval_only"`.
+5. `change_type_probable` is a transparent, rule-based heuristic (see
+   `building_year/changes/typing.py`), not a calibrated classifier. A
+   footprint layer normally does not contain buildings that have since
+   been demolished, so `demolition` results should always be manually
+   reviewed — they may equally reflect an outdated footprint or a
+   demolition-and-rebuild.
+6. Landsat MSS is excluded because it lacks the SWIR bands the spectral
+   indices require; only Landsat 4/5 TM, 7 ETM+ and 8/9 OLI are used.
+7. `change_confidence` is a documented heuristic score in `[0, 1]`, not a
+   statistically calibrated probability.
+
+## Project layout
+
+```
+src/building_year/
+    footprints/          # user footprint loading + AOI computation
+    rasters/              # WSF Evolution + GHSL download and sampling
+    imagery/               # Landsat/Sentinel-2 STAC search + annual composites
+    indices/                # spectral index formulas (MNDWI, UI, VrNIR-BI, VgNIR-BI, ...)
+    changes/                # differencing, scoring, aggregation, year/type selection
+    maps/                    # folium interactive map (this task's "maps" subpackage)
+    config.py, pipeline.py, pipeline_urbanization.py, pipeline_changes.py
+examples/
+    san_jose_example.py
+    data/SanJose/san_jose_esquivel.gpkg
+    output/SanJose/          # created by running the example
+tests/
+```
+
+## Installation
+
+This project uses [uv](https://docs.astral.sh/uv/) for dependency
+management.
+
+```bash
+uv sync
+```
+
+No API key is required. Optionally, add a Planetary Computer subscription
+key to raise the imagery-search rate limit — see [API_KEYS.md](API_KEYS.md).
+
+## Running the San Jose example
+
+```bash
+uv run python examples/san_jose_example.py
+```
+
+This downloads WSF Evolution, GHSL and Landsat/Sentinel-2 imagery cropped
+to the San Jose sample area, which can take a while and transfer a
+noticeable amount of data on the first run (results are cached under
+`examples/output/SanJose/cache`). Outputs are written to
+`examples/output/SanJose/`:
+
+- `buildings_first_construction_changes.gpkg`, `buildings_results.csv`
+- `interactive_map.html` — open in a browser
+- `cache/` — cropped raster cache, reused on subsequent runs
+
+## Using the package directly
+
+```python
+from building_year.config import PipelineConfig
+from building_year.pipeline import run_pipeline
+
+config = PipelineConfig(assign="both", buffer_m=300.0, start_year=2000, end_year=2023)
+results = run_pipeline("my_buildings.gpkg", "output_dir", config=config)
+```
+
+Set `config.assign` to `"first_urbanization"`, `"changes"`, or `"both"` to
+control which product(s) are computed.
+
+## The interactive map
+
+`building_year.maps.build_map` produces a single self-contained HTML file.
+Its layer-control panel (top right) lets you:
+
+- Toggle which year colors the polygons: **first urbanization year** or
+  **last change year** (checkboxes).
+- Pick the **background map** from a dropdown: Google Hybrid, Google
+  Satellite, Esri World Imagery, or CartoDB Positron.
+- Adjust the **background opacity** with a slider.
+- Drag the **change year slider**; the leftmost position means "no year
+  selected". Moving it to a specific year outlines every building whose
+  `change_years` list includes that year in red.
+
+## Testing
+
+```bash
+uv run pytest
+```
+
+Tests cover pure logic (spectral index formulas, UTM zone estimation, AOI
+buffering, footprint loading/repair, change-type rules, change-year
+selection, map color scale, and map HTML structure) and do not require
+network access.
+
+## License and attribution
+
+Downloaded products carry their own licenses/attribution requirements:
+WSF Evolution (DLR), GHS-BUILT-S (JRC/EC, CC BY 4.0), Landsat Collection 2
+(USGS, public domain), Sentinel-2 (Copernicus, free/open), and the
+background map tiles (Google terms of service for Google layers; ODbL for
+CARTO/OpenStreetMap attribution for the street basemap; Esri terms for World Imagery). Review each provider's terms
+before using outputs beyond development/research.
