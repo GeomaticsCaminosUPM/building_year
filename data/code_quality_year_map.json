@@ -1,0 +1,14 @@
+{
+  "costa_rica": {
+    "1974": "low_code",
+    "1986": "medium_code",
+    "2003": "high_code"
+  },
+  "guatemala": {
+    "1996": "low_code"
+  },
+  "dominican_republic": {
+    "1979": "low_code",
+    "2011": "medium_code"
+  }
+}

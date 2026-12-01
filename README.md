@@ -13,23 +13,31 @@ Assigns, to every polygon in a user-supplied building footprint layer:
   with a background-map dropdown, an opacity slider, and a year slider
   that highlights buildings that changed in the selected year.
 
-Building footprints are **never downloaded** by this package — they must
-always be supplied as a local vector file. Every other product (WSF,
-GHSL, Landsat, Sentinel-2) is downloaded on demand and cropped to the
-buffered convex hull of the input footprints, so bandwidth and memory use
-scale with the study area, not with the size of the global source data.
+If you do not supply footprints, they are **downloaded automatically** for
+your AOI with [`footprint_downloaders`](https://github.com/GeomaticsCaminosUPM/footprint_downloaders)
+(Overture > OSM > Microsoft, gaps filled by lower-ranked sources). Every other
+product (WSF, GHSL, Landsat, Sentinel-2) is downloaded on demand and cropped to
+the buffered convex hull of the footprints, so bandwidth and memory use scale
+with the study area.
+
+```python
+from building_year import run_pipeline, PipelineConfig
+
+# From an AOI (footprints downloaded for you)
+gdf = run_pipeline(None, "output", aoi=(-79.52, 8.988, -79.493, 9.006),
+                   config=PipelineConfig(assign="first_urbanization"))
+# Or from your own file / GeoDataFrame
+gdf = run_pipeline("footprints.gpkg", "output")
+```
+
+Quick start notebook: [examples/san_francisco_panama.ipynb](examples/san_francisco_panama.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/GeomaticsCaminosUPM/building_year/blob/main/examples/san_francisco_panama.ipynb)
 
 ## Documentation
 
-This README covers installation and a quick start. For details, see
-**[docs/](docs/README.md)**:
-
-- **[docs/methodology.md](docs/methodology.md)** — every formula, threshold,
-  and data source used, section by section.
-- **[docs/api_reference.md](docs/api_reference.md)** — every public module,
-  function and class.
-- **[docs/example.md](docs/example.md)** — a full walkthrough of the San
-  Jose example, including the interactive map.
+Full documentation (concepts and methodology, API reference, examples):
+**<https://geomaticscaminosupm.github.io/building_year/>**. Build it locally
+with `uv sync --group docs && uv run sphinx-build -b html docs site`.
 
 ## Important scientific caveats
 
@@ -81,6 +89,13 @@ tests/
 ```
 
 ## Installation
+
+Install from GitHub (pip or uv):
+
+```bash
+pip install git+https://github.com/GeomaticsCaminosUPM/building_year
+uv add git+https://github.com/GeomaticsCaminosUPM/building_year
+```
 
 This project uses [uv](https://docs.astral.sh/uv/) for dependency
 management.
@@ -147,6 +162,9 @@ selection, map color scale, and map HTML structure) and do not require
 network access.
 
 ## License and attribution
+
+This project is licensed under the European Union Public Licence v1.2
+(EUPL-1.2); see [LICENSE](LICENSE).
 
 Downloaded products carry their own licenses/attribution requirements:
 WSF Evolution (DLR), GHS-BUILT-S (JRC/EC, CC BY 4.0), Landsat Collection 2

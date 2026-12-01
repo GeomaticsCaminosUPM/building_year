@@ -123,6 +123,15 @@ def build_annual_composites(
         resolution=resolution_m,
         geopolygon=aoi_geometry_wgs84.__geo_interface__,
         chunks={"x": 512, "y": 512},
+        # Individual STAC assets on Planetary Computer are occasionally
+        # unreadable (e.g. LE07_L2SP_020050_20220308_..._SR_B2.TIF serves an
+        # HTML "Invalid download identifier" body instead of a GeoTIFF). The
+        # default aborts the entire multi-decade load on the first such asset,
+        # which would make the whole pipeline unusable for one bad scene; with
+        # fail_on_error=False the bad scene's pixels come back as nodata and
+        # the annual median simply ignores them (each year is built from many
+        # scenes, and years below `minimum_clear_observations` are dropped).
+        fail_on_error=False,
     )
     rename_map = {native: common for common, native in band_map.items()}
     loaded = loaded.rename({k: v for k, v in rename_map.items() if k in loaded.data_vars})

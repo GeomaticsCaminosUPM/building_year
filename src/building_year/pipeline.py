@@ -39,22 +39,30 @@ MAP_HTML_NAME = "interactive_map.html"
 
 
 def run_pipeline(
-    footprints_path: str | Path,
+    footprints_path: str | Path | gpd.GeoDataFrame | None,
     output_dir: str | Path,
     config: PipelineConfig | None = None,
     id_field: str | None = None,
+    aoi=None,
+    sources: str | list[str] | None = None,
 ) -> gpd.GeoDataFrame:
     """Run the full building-year assignment pipeline.
 
     Args:
-        footprints_path: Path to a user-supplied vector file of building
-            footprint polygons.
+        footprints_path: Vector file path or GeoDataFrame of building
+            footprints. ``None`` downloads them for ``aoi`` with
+            ``footprint_downloaders``.
         output_dir: Directory where all outputs (GeoPackage, CSV, cache,
             interactive map) are written. Created if it does not exist.
         config: Pipeline options; defaults to :class:`PipelineConfig`
             defaults (``assign="both"``) if not provided.
         id_field: Optional existing column to reuse as the stable
             ``building_id``.
+        aoi: Area of interest (bbox ``(minx, miny, maxx, maxy)`` in
+            EPSG:4326, shapely polygon, GeoDataFrame or file path). Required
+            when ``footprints_path`` is ``None``.
+        sources: Footprint source(s) used for the automatic download
+            (default: all, best first).
 
     Returns:
         The results :class:`geopandas.GeoDataFrame`, with the same rows and
@@ -66,7 +74,7 @@ def run_pipeline(
     output_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    footprints = load_building_footprints(footprints_path, id_field=id_field)
+    footprints = load_building_footprints(footprints_path, id_field=id_field, aoi=aoi, sources=sources, cache_dir=cache_dir)
     aoi = compute_area_of_interest(footprints, buffer_m=config.buffer_m)
 
     results = footprints

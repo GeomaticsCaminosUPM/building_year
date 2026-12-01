@@ -1,4 +1,35 @@
-# Methodology
+# Concepts and methodology
+
+(scientific-caveats)=
+## Important scientific caveats
+
+1. WSF and GHSL estimate the year a **30 m / 100 m raster cell** was first
+   detected as built-up land cover — **not** a cadastral construction
+   date. Several nearby buildings sharing a cell will get the same year.
+2. WSF (`first_construction_wsf`) and GHSL (`first_construction_ghsl`) are
+   kept as **independent** columns; the pipeline never silently picks one
+   over the other. A `first_construction_consensus` column is provided
+   only when both agree within 10 years, and is a diagnostic, not an
+   authoritative result.
+3. Small buildings smaller than one raster pixel are flagged
+   (`mixed_pixel_flag` for change rasters); their estimates are less
+   reliable because the pixel mixes signal from surrounding land cover.
+4. The `change_year` field is a **convention**: when only the start/end of
+   a persistent break interval is known, `change_year` is set to the
+   interval's end year and `change_year_uncertainty` records the interval
+   width. When only a first and a last observation exist at all,
+   `change_year` is left null and `change_year_status="interval_only"`.
+5. `change_type_probable` is a transparent, rule-based heuristic (see
+   `building_year/changes/typing.py`), not a calibrated classifier. A
+   footprint layer normally does not contain buildings that have since
+   been demolished, so `demolition` results should always be manually
+   reviewed — they may equally reflect an outdated footprint or a
+   demolition-and-rebuild.
+6. Landsat MSS is excluded because it lacks the SWIR bands the spectral
+   indices require; only Landsat 4/5 TM, 7 ETM+ and 8/9 OLI are used.
+7. `change_confidence` is a documented heuristic score in `[0, 1]`, not a
+   statistically calibrated probability.
+
 
 This document describes, precisely, what `building_year` computes: which
 remote-sensing products are used, every formula applied to them, and the
@@ -8,7 +39,9 @@ results. It is meant to be read alongside the module docstrings in
 implementation details — this document summarizes and cross-references
 them.
 
-## 1. Scope and interpretation
+## Methodology
+
+### 1. Scope and interpretation
 
 `building_year` computes two independent things per building:
 
@@ -21,15 +54,15 @@ them.
 **Neither is a cadastral construction date.** Both are estimates bounded
 by the spatial resolution of the underlying rasters (30-100 m) and the
 temporal/spectral resolution of the imagery used. Read the caveats in the
-[top-level README](../README.md#important-scientific-caveats) before
+[scientific caveats](scientific-caveats) before
 interpreting results.
 
-## 2. First-urbanization estimation
+### 2. First-urbanization estimation
 
 Implemented in `building_year.pipeline_urbanization` and
 `building_year.rasters`.
 
-### 2.1 WSF Evolution
+#### 2.1 WSF Evolution
 
 - **Source**: [World Settlement Footprint Evolution](https://geoservice.dlr.de/web/maps/wsf.evolution) (DLR, German Aerospace Center).
 - **Resolution**: 30 m, global.
@@ -52,7 +85,7 @@ Implemented in `building_year.pipeline_urbanization` and
   `point_on_surface` is tried instead
   (`building_year.rasters.sampling.sample_raster_at_buildings`).
 
-### 2.2 GHS-BUILT-S (GHSL)
+#### 2.2 GHS-BUILT-S (GHSL)
 
 - **Source**: [GHS-BUILT-S R2023A](https://ghsl.jrc.ec.europa.eu/download.php?ds=bu), Global Human Settlement Layer (JRC, European Commission).
 - **Native resolution**: 100 m, Mollweide (EPSG:54009) global grid, one
@@ -92,7 +125,7 @@ Implemented in `building_year.pipeline_urbanization` and
   methodology, which also cross-checks a cumulative-sum procedure; this is
   noted as a known limitation rather than silently implemented.
 
-### 2.3 Comparing WSF and GHSL
+#### 2.3 Comparing WSF and GHSL
 
 `building_year.pipeline_urbanization.estimate_first_urbanization` keeps
 `first_construction_wsf` and `first_construction_ghsl` as independent
@@ -115,12 +148,12 @@ guessing. `first_construction_year`, the field the map colors by default,
 prefers `first_construction_wsf` and falls back to
 `first_construction_ghsl` only when WSF has no value.
 
-## 3. Change detection
+### 3. Change detection
 
 Implemented in `building_year.pipeline_changes`, `building_year.imagery`,
 `building_year.indices`, and `building_year.changes`.
 
-### 3.1 Area of interest and CRS
+#### 3.1 Area of interest and CRS
 
 The AOI is the convex hull of all input building footprints, buffered by
 `PipelineConfig.buffer_m` (default 300 m)
@@ -136,12 +169,12 @@ epsg = 32700 + zone   (southern hemisphere)
 
 (`building_year.crs.estimate_utm_epsg`, using the AOI centroid.)
 
-### 3.2 Imagery acquisition
+#### 3.2 Imagery acquisition
 
 - **Backend**: [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/) STAC API
   (`building_year.imagery.stac_client`), queried via `pystac-client` with
   asset URLs signed through `planetary-computer`. An optional
-  subscription key (see [API_KEYS.md](../API_KEYS.md)) raises the
+  subscription key (see `API_KEYS.md`) raises the
   unauthenticated rate limit.
 - **Landsat**: Collection 2 Level-2 Surface Reflectance
   (`landsat-c2-l2`). Only sensors carrying all bands required by the
@@ -155,7 +188,7 @@ epsg = 32700 + zone   (southern hemisphere)
   band the harmonized formulas assume
   (`building_year.imagery.sentinel2.SENTINEL2_BAND_MAP`).
 
-### 3.3 Band harmonization
+#### 3.3 Band harmonization
 
 Common names used throughout, regardless of sensor:
 
@@ -167,7 +200,7 @@ Common names used throughout, regardless of sensor:
 | `swir1` | `swir16` | B11 |
 | `swir2` | `swir22` | B12 |
 
-### 3.4 Cloud/shadow/snow masking
+#### 3.4 Cloud/shadow/snow masking
 
 - **Landsat**: `QA_PIXEL` bits 1-5 (dilated cloud, cirrus, cloud, cloud
   shadow, snow) mark a pixel invalid
@@ -180,12 +213,12 @@ Common names used throughout, regardless of sensor:
 Masked pixels are set to `NaN`, never to `0` — a `0` surface-reflectance
 value is a real (if unusual) observation, not the same thing as "no data."
 
-### 3.5 Reflectance scaling
+#### 3.5 Reflectance scaling
 
 - **Landsat Collection 2 Level-2**: `reflectance = DN * 0.0000275 - 0.2`.
 - **Sentinel-2 L2A**: `reflectance = DN / 10000`.
 
-### 3.6 Annual compositing
+#### 3.6 Annual compositing
 
 For each calendar year, all valid (post-mask) observations are reduced
 with a per-pixel **median** (`building_year.imagery.composites.build_annual_composites`).
@@ -193,7 +226,7 @@ A year is only kept if at least `minimum_clear_observations` (default 2)
 valid observations cover a given pixel; years with insufficient coverage
 are dropped and logged rather than filled by interpolation.
 
-### 3.7 Spectral indices
+#### 3.7 Spectral indices
 
 Implemented in `building_year.indices.formulas`, identically shaped for
 both sensor families via the harmonized band names above. All are
@@ -227,7 +260,7 @@ impervious/built-up surfaces from different band combinations, giving the
 multi-index agreement check in §3.9 something to actually agree or
 disagree on.
 
-### 3.8 Year-over-year differencing
+#### 3.8 Year-over-year differencing
 
 For each pair of consecutive available years (`building_year.changes.difference.annual_index_differences`):
 
@@ -240,7 +273,7 @@ interval_years       = year_end - year_start   # recorded explicitly
 The 95th and 99th percentiles of each absolute-difference layer (over all
 valid AOI pixels) are recorded as diagnostics.
 
-### 3.9 Per-pixel change score
+#### 3.9 Per-pixel change score
 
 For each interval (`building_year.changes.scoring.combined_change_score`):
 
@@ -267,7 +300,7 @@ For each interval (`building_year.changes.scoring.combined_change_score`):
    strong single-index evidence can still count, but ordinary evidence
    needs multi-index agreement.
 
-### 3.10 Aggregation to buildings
+#### 3.10 Aggregation to buildings
 
 `building_year.changes.aggregate.aggregate_change_score_per_building`
 rasterizes **all** buildings at once into a single label raster
@@ -284,7 +317,7 @@ Per building/interval:
   pixel of the change raster, flagging that its evidence is diluted by
   surrounding land cover.
 
-### 3.11 Change year selection
+#### 3.11 Change year selection
 
 `building_year.changes.year_selection.select_change_year` builds a
 per-building time series of `percentile_95_change_score` across all
@@ -313,7 +346,7 @@ The result is intentionally not a single confident year:
   `[0, 1]`, where `magnitude` is the selected break's smoothed score. This
   is a documented heuristic, not a statistically calibrated probability.
 
-### 3.12 Change type classification
+#### 3.12 Change type classification
 
 `building_year.changes.typing.classify_change_type` applies transparent,
 threshold-based rules using the Urban Index (`UI`) before/after the
@@ -338,7 +371,7 @@ already been demolished, so this classification more often indicates an
 outdated footprint, a demolition-and-rebuild, or a registration/shadow
 artifact.
 
-## 4. Map coloring
+### 4. Map coloring
 
 Implemented in `building_year.maps`.
 
@@ -364,7 +397,7 @@ Implemented in `building_year.maps`.
   colormap's color stops do not depend on the data domain, only the
   numeric labels drawn next to it do.
 
-## 5. Primary sources
+### 5. Primary sources
 
 | Product | Provider | Link |
 |---|---|---|
@@ -373,3 +406,14 @@ Implemented in `building_year.maps`.
 | Landsat Collection 2 Level-2 | USGS, via Planetary Computer | <https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2> |
 | Sentinel-2 Level-2A | Copernicus / ESA, via Planetary Computer | <https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a> |
 | Planetary Computer STAC API | Microsoft | <https://planetarycomputer.microsoft.com/> |
+
+## Final year columns
+
+`building_year.assign_years()` produces `first_construction_year`, `last_modification_year`,
+`year` (the most recent of the two, NaN-safe) and `year_source`.
+
+- Buildings with a valid `cadaster_year` (input column, or a provider registered with
+  `register_cadaster_year_provider`) use it as `first_construction_year`; remote sensing is skipped for them.
+- Others: first construction is WSF Evolution, else GHSL; last modification is the detected
+  `change_year` when it is later than the first construction year.
+- Years outside 1000..current year are invalid.

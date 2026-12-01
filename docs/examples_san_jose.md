@@ -1,4 +1,4 @@
-# Example: San Jose, Costa Rica
+# San Jose walkthrough
 
 `examples/san_jose_example.py` runs the full pipeline against the sample
 building footprint layer at
@@ -48,9 +48,9 @@ config = PipelineConfig(
 run_pipeline(FOOTPRINTS_PATH, OUTPUT_DIR, config=config)
 ```
 
-See [api_reference.md](api_reference.md#building_yearpipelinerun_pipeline)
+See [API summary](api/summary.md)
 for every `PipelineConfig` option, and
-[methodology.md](methodology.md) for what each one controls.
+[Concepts](concepts.md) for what each one controls.
 
 ## Results on this dataset
 
@@ -67,7 +67,7 @@ enabled):
   `change_detected=True`; all were classified `indeterminate` rather than
   forced into `new_construction`/`demolition`/`rehabilitation`, since the
   evidence for those more specific classes didn't clear the thresholds in
-  [methodology.md §3.12](methodology.md#312-change-type-classification).
+  [Concepts §3.12](concepts.md).
 
 ## The interactive map
 
@@ -96,5 +96,5 @@ always visible, with a grey swatch marking "no data."
 Click any building for a popup with its ID and computed years. Building
 data streams into the map in chunks (with a progress line) rather than
 all at once, so the page stays responsive even at city scale — see
-[methodology.md §4](methodology.md#4-map-coloring) and the
+[Concepts §4](concepts.md) and the
 `building_year.maps.controls` module docstring for why.

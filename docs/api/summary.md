@@ -1,4 +1,4 @@
-# API reference
+# Public API summary
 
 Every public module, function and class of `building_year`, organized by
 subpackage. Full parameter/return documentation lives in each function's
@@ -26,20 +26,20 @@ class PipelineConfig:
 ```
 
 User-facing configuration for a pipeline run. See
-[methodology.md](methodology.md) for what each threshold controls.
+[concepts](../concepts.md) for what each threshold controls.
 
 ### `building_year.pipeline.run_pipeline`
 
 ```python
 def run_pipeline(
-    footprints_path: str | Path,
+    footprints_path: str | Path | GeoDataFrame | None,
     output_dir: str | Path,
     config: PipelineConfig | None = None,
     id_field: str | None = None,
 ) -> geopandas.GeoDataFrame
 ```
 
-The main entry point: loads footprints, computes the AOI, runs
+The main entry point: loads footprints (or, if `footprints_path` is `None`, downloads them for `aoi` with `footprint_downloaders`; extra args `aoi`, `sources`), computes the AOI, runs
 first-urbanization estimation and/or change detection per `config.assign`,
 writes `buildings_first_construction_changes.gpkg` and
 `buildings_results.csv` to `output_dir`, builds the interactive map, and
@@ -57,7 +57,7 @@ def estimate_first_urbanization(
 ```
 
 Attaches WSF- and GHSL-based columns (see
-[methodology.md §2](methodology.md#2-first-urbanization-estimation)) to
+[Concepts §2](../concepts.md)) to
 `footprints`. Callable directly if you only want first-urbanization
 estimates without running the full pipeline.
 
@@ -79,7 +79,7 @@ def detect_changes(
 ```
 
 Attaches change-detection columns (see
-[methodology.md §3](methodology.md#3-change-detection)) to `footprints`.
+[Concepts §3](../concepts.md)) to `footprints`.
 Callable directly if you only want change detection.
 
 ### `building_year.api_keys`
@@ -88,7 +88,7 @@ Callable directly if you only want change detection.
   repository root, if present.
 - `configure_planetary_computer_key() -> bool` — applies a
   `"planetary_computer"` key from that file to the `planetary_computer`
-  SDK. See [API_KEYS.md](../API_KEYS.md).
+  SDK. See `API_KEYS.md`.
 
 ### `building_year.crs.estimate_utm_epsg`
 
@@ -97,11 +97,11 @@ def estimate_utm_epsg(geometry: shapely.Geometry) -> int
 ```
 
 Estimates a UTM EPSG code from a geometry's centroid (see
-[methodology.md §3.1](methodology.md#31-area-of-interest-and-crs)).
+[Concepts §3.1](../concepts.md)).
 
 ## `building_year.footprints`
 
-- `load_building_footprints(path, id_field=None) -> GeoDataFrame` — loads
+- `load_building_footprints(path, id_field=None, aoi=None, sources=None, cache_dir=None) -> GeoDataFrame` — loads (or downloads, when `path` is `None`)
   a user-supplied vector file (GeoPackage/GeoJSON/Shapefile/GeoParquet),
   keeps only `Polygon`/`MultiPolygon` geometries, repairs invalid ones,
   reprojects to EPSG:4326, and ensures a unique `building_id` column.
@@ -133,7 +133,7 @@ Estimates a UTM EPSG code from a geometry's centroid (see
 ## `building_year.indices`
 
 - `compute_indices(composite, include_optional=False) -> xarray.Dataset` —
-  see [methodology.md §3.7](methodology.md#37-spectral-indices).
+  see [Concepts §3.7](../concepts.md).
 - `building_year.indices.formulas`: pure functions `mndwi`, `ui`,
   `vr_nir_bi`, `vg_nir_bi`, `ndbi`, `ibi`, each accepting plain arrays or
   `xarray.DataArray`s of matching shape, plus `DIVISION_EPSILON`.
@@ -152,7 +152,7 @@ Dataclasses: `YearInterval`, `ChangeYearResult`, `ChangeTypeInputs`.
 ## `building_year.maps`
 
 - `build_map(footprints, mode="both", first_urbanization_field="first_construction_year", last_change_field="change_year", change_years_field="change_years", default_basemap_key="google_hybrid", zoom_start=16) -> folium.Map`
-  — the top-level map builder; see [methodology.md §4](methodology.md#4-map-coloring).
+  — the top-level map builder; see [Concepts §4](../concepts.md).
 - `save_map(fmap, output_path) -> Path`
 - `building_year.maps.basemaps.BASEMAPS` — tuple of `BasemapDefinition`
   (Google Hybrid, Google Satellite, Esri World Imagery, CartoDB Positron)

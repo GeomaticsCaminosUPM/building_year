@@ -1,7 +1,7 @@
 """Loading and validation of user-supplied building footprint layers.
 
-This module implements only the "user provided file" ingestion path: the
-package never downloads building footprints itself. It reads a vector file
+This module ingests footprints from a user file/GeoDataFrame or, if none is
+given, downloads them for an AOI. It reads a vector file
 (GeoPackage, GeoJSON, Shapefile, or any OGR/GeoParquet format supported by
 ``geopandas``/``pyogrio``), keeps only polygonal geometries, repairs invalid
 geometries with a zero-width buffer (the classic ``buffer(0)`` fix, which is
@@ -46,17 +46,24 @@ def _repair_geometry(geometry: BaseGeometry) -> BaseGeometry:
 
 
 def load_building_footprints(
-    path: str | Path,
+    path: str | Path | gpd.GeoDataFrame | None,
     id_field: str | None = None,
+    aoi=None,
+    sources: str | list[str] | None = None,
+    cache_dir: str | Path | None = None,
 ) -> gpd.GeoDataFrame:
     """Load, validate and repair a building footprint vector layer.
 
     Args:
-        path: Path to a vector file containing building footprint polygons
-            (GeoPackage, GeoJSON, Shapefile or GeoParquet).
+        path: Vector file (GeoPackage, GeoJSON, Shapefile, GeoParquet) or a
+            GeoDataFrame of footprints. ``None`` downloads footprints for
+            ``aoi`` with :func:`footprint_downloaders.download_footprints`.
         id_field: Name of an existing column to reuse as the stable
             ``building_id``. If ``None`` or not unique, a new sequential
             identifier is generated.
+        aoi: Area of interest for the automatic download (see above).
+        sources: Footprint sources for the automatic download.
+        cache_dir: Cache directory for the automatic download.
 
     Returns:
         A :class:`geopandas.GeoDataFrame` with only valid ``Polygon``/
@@ -68,12 +75,23 @@ def load_building_footprints(
         ValueError: If the file contains no polygonal geometries after
             filtering.
     """
-    path = Path(path)
-    if not path.exists():
-        raise FileNotFoundError(f"Footprint file not found: {path}")
+    if path is None:
+        if aoi is None:
+            raise ValueError("Provide footprints or an aoi to download them for.")
+        from footprint_downloaders import download_footprints
 
-    logger.info("Loading building footprints from %s", path)
-    gdf = gpd.read_file(path)
+        logger.info("Downloading building footprints for the AOI")
+        gdf = download_footprints(aoi, sources, cache_dir=cache_dir, verbose=False)
+        if gdf.empty:
+            raise ValueError("No footprints found in the AOI.")
+    elif isinstance(path, gpd.GeoDataFrame):
+        gdf = path.copy()
+    else:
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"Footprint file not found: {path}")
+        logger.info("Loading building footprints from %s", path)
+        gdf = gpd.read_file(path)
 
     if gdf.crs is None:
         logger.warning("Input layer has no CRS defined; assuming EPSG:4326")

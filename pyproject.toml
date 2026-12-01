@@ -1,7 +1,10 @@
 [project]
 name = "building-year"
 version = "0.1.0"
-description = "Add your description here"
+description = "Assign first-urbanization and change years to building footprints from WSF, GHSL, Landsat and Sentinel-2"
+readme = "README.md"
+license = "EUPL-1.2"
+license-files = ["LICENSE"]
 authors = [
     { name = "MiguelUrenaPliego", email = "miguel.urena.pliego@gmail.com" }
 ]
@@ -27,11 +30,35 @@ dependencies = [
     "matplotlib>=3.8",
     "affine>=2.4",
     "pystac>=1.10",
+    "footprint-downloaders @ git+https://github.com/GeomaticsCaminosUPM/footprint_downloaders",
 ]
+
+[project.optional-dependencies]
+viz = ["fancymaps[widgets] @ git+https://github.com/GeomaticsCaminosUPM/fancymaps", "ipykernel>=6.29", "nbconvert>=7", "nbformat>=5"]
+
+docs = [
+    "ipython>=8.18.0",
+    "myst-parser>=3.0.1",
+    "nbsphinx>=0.9.8",
+    "sphinx>=7.4.7",
+    "furo>=2024.8.6",
+]
+
+[tool.uv.sources]
+# Local editable siblings for development; pip/Colab use the git URLs above.
+footprint-downloaders = { path = "../footprint_downloaders", editable = true }
+fancymaps = { path = "../fancymaps", editable = true }
 
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+]
+docs = [
+    "ipython>=8.18.0",
+    "myst-parser>=3.0.1",
+    "nbsphinx>=0.9.8",
+    "sphinx>=7.4.7",
+    "furo>=2024.8.6",
 ]
 
 [build-system]
