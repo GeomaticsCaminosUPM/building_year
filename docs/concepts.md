@@ -413,7 +413,10 @@ Implemented in `building_year.maps`.
 `year` (the most recent of the two, NaN-safe) and `year_source`.
 
 - Buildings with a valid `cadaster_year` (input column, or a provider registered with
-  `register_cadaster_year_provider`) use it as `first_construction_year`; remote sensing is skipped for them.
+  `register_cadaster_year_provider`; `cadaster_first_construction_year` wins if present) use it as
+  `first_construction_year`; remote sensing is skipped for them.
+- Next, buildings with a valid `survey_year` (or `survey_first_construction_year`) use that, with
+  `year_source = "survey"` and `survey_last_modification_year` as their last modification.
 - Others: first construction is WSF Evolution, else GHSL; last modification is the detected
   `change_year` when it is later than the first construction year.
 - Years outside 1000..current year are invalid.

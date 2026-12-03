@@ -88,6 +88,10 @@ examples/
 tests/
 ```
 
+## Naming conventions
+
+Input: `cadaster_year` (or `cadaster_first_construction_year`), `cadaster_last_modification_year`, `survey_year` (or `survey_first_construction_year`), `survey_last_modification_year` and an `id` column. Output: `first_construction_year`, `last_modification_year`, `year` and `year_source` (`cadaster`, `survey`, `remote_sensing`, `none`), the per-source `first_construction_wsf` / `first_construction_ghsl` with `first_construction_difference` and `construction_date_agreement`, and the `change_*` columns. Source columns elsewhere follow `<source>_<quantity>` (`survey_`, `cadaster_`, `photo_`, ...). [Full list](https://geomaticscaminosupm.github.io/building_year/naming.html).
+
 ## Installation
 
 Install from GitHub (pip or uv):
