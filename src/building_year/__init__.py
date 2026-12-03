@@ -20,6 +20,7 @@ See :func:`building_year.pipeline.run_pipeline` for the main entry point.
 
 from building_year.config import PipelineConfig
 from building_year.pipeline import run_pipeline
+from building_year.rasters.year_raster import year_raster
 from building_year.years import (
     assign_years,
     clear_cadaster_year_providers,
@@ -31,6 +32,7 @@ __all__ = [
     "run_pipeline",
     "PipelineConfig",
     "assign_years",
+    "year_raster",
     "compose_years",
     "register_cadaster_year_provider",
     "clear_cadaster_year_providers",

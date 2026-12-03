@@ -4,30 +4,30 @@
 ## Important scientific caveats
 
 1. WSF and GHSL estimate the year a **30 m / 100 m raster cell** was first
-   detected as built-up land cover — **not** a cadastral construction
+   detected as built-up land cover, **not** a cadastral construction
    date. Several nearby buildings sharing a cell will get the same year.
-2. WSF (`first_construction_wsf`) and GHSL (`first_construction_ghsl`) are
-   kept as **independent** columns; the pipeline never silently picks one
-   over the other. A `first_construction_consensus` column is provided
+2. WSF (`wsf_firstConstructionYear`) and GHSL (`ghsl_firstConstructionYear`) are
+   kept as **independent** columns. The pipeline never silently picks one
+   over the other. A `rs_firstConstructionConsensus` column is provided
    only when both agree within 10 years, and is a diagnostic, not an
    authoritative result.
 3. Small buildings smaller than one raster pixel are flagged
-   (`mixed_pixel_flag` for change rasters); their estimates are less
+   (`mixed_pixel_flag` for change rasters). Their estimates are less
    reliable because the pixel mixes signal from surrounding land cover.
-4. The `change_year` field is a **convention**: when only the start/end of
-   a persistent break interval is known, `change_year` is set to the
-   interval's end year and `change_year_uncertainty` records the interval
+4. The `rs_changeYear` field is a **convention**: when only the start/end of
+   a persistent break interval is known, `rs_changeYear` is set to the
+   interval's end year and `rs_changeYearUncertainty` records the interval
    width. When only a first and a last observation exist at all,
-   `change_year` is left null and `change_year_status="interval_only"`.
-5. `change_type_probable` is a transparent, rule-based heuristic (see
+   `rs_changeYear` is left null and `rs_changeYearStatus="interval_only"`.
+5. `rs_changeTypeProbable` is a transparent, rule-based heuristic (see
    `building_year/changes/typing.py`), not a calibrated classifier. A
    footprint layer normally does not contain buildings that have since
    been demolished, so `demolition` results should always be manually
-   reviewed — they may equally reflect an outdated footprint or a
+   reviewed: they may equally reflect an outdated footprint or a
    demolition-and-rebuild.
 6. Landsat MSS is excluded because it lacks the SWIR bands the spectral
-   indices require; only Landsat 4/5 TM, 7 ETM+ and 8/9 OLI are used.
-7. `change_confidence` is a documented heuristic score in `[0, 1]`, not a
+   indices require. Only Landsat 4/5 TM, 7 ETM+ and 8/9 OLI are used.
+7. `rs_changeConfidence` is a documented heuristic score in `[0, 1]`, not a
    statistically calibrated probability.
 
 
@@ -36,7 +36,7 @@ remote-sensing products are used, every formula applied to them, and the
 rule-based algorithms that turn per-pixel signals into per-building
 results. It is meant to be read alongside the module docstrings in
 `src/building_year/`, which are the authoritative source for
-implementation details — this document summarizes and cross-references
+implementation details: this document summarizes and cross-references
 them.
 
 ## Methodology
@@ -45,9 +45,9 @@ them.
 
 `building_year` computes two independent things per building:
 
-1. **First urbanization year** — the earliest year a remote-sensing
+1. **First urbanization year**: the earliest year a remote-sensing
    product detected built-up land cover at the building's location.
-2. **Change history** — whether/when the spectral signal at the building's
+2. **Change history**: whether/when the spectral signal at the building's
    location changed persistently across an annual time series, and a
    heuristic guess at what kind of change it was.
 
@@ -79,7 +79,7 @@ Implemented in `building_year.pipeline_urbanization` and
   intersecting the AOI bounding box are downloaded, via windowed HTTP
   range reads (`/vsicurl/`), and mosaicked if the AOI spans more than one
   tile.
-- **Sampling**: each building's centroid is sampled; if the centroid falls
+- **Sampling**: each building's centroid is sampled. If the centroid falls
   outside the building's own polygon (common for ring-shaped
   `MultiPolygon`s) or lands on NoData, the geometry's guaranteed-interior
   `point_on_surface` is tried instead
@@ -95,8 +95,8 @@ Implemented in `building_year.pipeline_urbanization` and
   (`include_projected_epochs=False`).
 - **Access**: JRC publishes both a global mosaic and small per-tile zip
   archives on a fixed 1,000×1,000 km Mollweide grid, identified as
-  `R{row}_C{col}`. `building_year` uses the small tiles (a few MB each)
-  rather than the multi-gigabyte global mosaics. The tile containing a
+  `R{row}_C{col}`. `building_year` uses the small tiles (a few MB each),
+  not the multi-gigabyte global mosaics. The tile containing a
   point is computed from the documented grid origin
   (`_GRID_ORIGIN_X=-18,041,000 m`, `_GRID_ORIGIN_Y=9,020,000 m`, tile size
   `1,000,000 m`):
@@ -110,43 +110,42 @@ Implemented in `building_year.pipeline_urbanization` and
   (`building_year.rasters.ghsl._tiles_covering_bounds`).
 - **Reclassification**: the reference methodology calls a 100×100 m cell
   "built" when more than 1,000 m² (10%) of its 10,000 m² area is built-up
-  surface. `building_year` generalizes this to its underlying intent — a
+  surface. `building_year` generalizes this to its underlying intent. A
   **10% built-fraction threshold**
-  (`building_year.rasters.ghsl.GHSL_BUILT_FRACTION_THRESHOLD = 0.10`) —
+  (`building_year.rasters.ghsl.GHSL_BUILT_FRACTION_THRESHOLD = 0.10`),
   computed against each raster's *actual* cell area
   (`building_year.rasters.ghsl.cell_area_m2`), so the rule is resolution-
   independent.
 - **First epoch detection**: for each building, the first epoch (in
   ascending order) whose built-surface value exceeds the threshold is
-  taken as `first_construction_ghsl`, with `ghsl_first_period` recording
+  taken as `ghsl_firstConstructionYear`, with `ghsl_firstPeriod` recording
   the 5-year interval label (e.g. `"1990_1995"`). Persistence across
   subsequent epochs is **not** separately re-verified beyond that first
-  detection — a simplification relative to the fuller reference
-  methodology, which also cross-checks a cumulative-sum procedure; this is
-  noted as a known limitation rather than silently implemented.
+  detection: a simplification relative to the fuller reference
+  methodology, which also cross-checks a cumulative-sum procedure. This is
+  a known limitation and is not implemented.
 
 #### 2.3 Comparing WSF and GHSL
 
 `building_year.pipeline_urbanization.estimate_first_urbanization` keeps
-`first_construction_wsf` and `first_construction_ghsl` as independent
+`wsf_firstConstructionYear` and `ghsl_firstConstructionYear` as independent
 columns and never substitutes one for the other. When both are valid:
 
 ```text
-first_construction_difference = abs(first_construction_wsf - first_construction_ghsl)
+rs_firstConstructionDifference = abs(wsf_firstConstructionYear - ghsl_firstConstructionYear)
 
-construction_date_agreement =
+rs_constructionDateAgreement =
     "strong"   if difference <= 5
     "moderate" if 6 <= difference <= 10
     "weak"     if difference > 10
     "unavailable" if either value is missing
 ```
 
-`first_construction_consensus` is populated **only** when agreement is
+`rs_firstConstructionConsensus` is populated **only** when agreement is
 `strong` or `moderate`, as `min(wsf, ghsl)` (the earlier of the two
-estimates); it is left null on `weak`/`unavailable` agreement rather than
-guessing. `first_construction_year`, the field the map colors by default,
-prefers `first_construction_wsf` and falls back to
-`first_construction_ghsl` only when WSF has no value.
+estimates). It is left null on `weak`/`unavailable` agreement. `rs_firstConstructionYear`, the field the map colors by default,
+prefers `wsf_firstConstructionYear` and falls back to
+`ghsl_firstConstructionYear` only when WSF has no value.
 
 ### 3. Change detection
 
@@ -178,7 +177,7 @@ epsg = 32700 + zone   (southern hemisphere)
   unauthenticated rate limit.
 - **Landsat**: Collection 2 Level-2 Surface Reflectance
   (`landsat-c2-l2`). Only sensors carrying all bands required by the
-  indices below are used — Landsat 4/5 TM, 7 ETM+, 8/9 OLI. Landsat 1-3
+  indices below are used: Landsat 4/5 TM, 7 ETM+, 8/9 OLI. Landsat 1-3
   MSS is excluded (no SWIR bands)
   (`building_year.imagery.landsat._EXCLUDED_PLATFORMS`). Default max
   cloud cover: 30%.
@@ -210,7 +209,7 @@ Common names used throughout, regardless of sensor:
   probability, thin cirrus, snow/ice) mark a pixel invalid
   (`building_year.imagery.composites._SENTINEL2_SCL_BAD_CLASSES`).
 
-Masked pixels are set to `NaN`, never to `0` — a `0` surface-reflectance
+Masked pixels are set to `NaN`, never to `0`. A `0` surface-reflectance
 value is a real (if unusual) observation, not the same thing as "no data."
 
 #### 3.5 Reflectance scaling
@@ -223,8 +222,8 @@ value is a real (if unusual) observation, not the same thing as "no data."
 For each calendar year, all valid (post-mask) observations are reduced
 with a per-pixel **median** (`building_year.imagery.composites.build_annual_composites`).
 A year is only kept if at least `minimum_clear_observations` (default 2)
-valid observations cover a given pixel; years with insufficient coverage
-are dropped and logged rather than filled by interpolation.
+valid observations cover a given pixel. Years with insufficient coverage
+are dropped and logged, not filled by interpolation.
 
 #### 3.7 Spectral indices
 
@@ -243,7 +242,7 @@ VrNIR-BI = (red - nir)     / (red + nir)
 VgNIR-BI = (green - nir)   / (green + nir)
 ```
 
-**Optional indices** (disabled by default; not computed by the pipeline
+**Optional indices** (disabled by default, not computed by the pipeline
 today but available in `building_year.indices.formulas` for direct use):
 
 ```text
@@ -255,7 +254,7 @@ IBI:
   IBI = (A - B) / (A + B)
 ```
 
-`MNDWI` separates water; `UI`, `VrNIR-BI` and `VgNIR-BI` respond to
+`MNDWI` separates water. `UI`, `VrNIR-BI` and `VgNIR-BI` respond to
 impervious/built-up surfaces from different band combinations, giving the
 multi-index agreement check in §3.9 something to actually agree or
 disagree on.
@@ -296,7 +295,7 @@ For each interval (`building_year.changes.scoring.combined_change_score`):
 5. A pixel is flagged as change evidence (`change_flag`) when either
    `supporting_index_count >= minimum_supporting_indices` (default 2), or
    a single index's `z` exceeds `single_index_strong_z` (default 6.0) and
-   `allow_single_index_strong_change` is enabled (default) — i.e. very
+   `allow_single_index_strong_change` is enabled (default), i.e. very
    strong single-index evidence can still count, but ordinary evidence
    needs multi-index agreement.
 
@@ -305,15 +304,15 @@ For each interval (`building_year.changes.scoring.combined_change_score`):
 `building_year.changes.aggregate.aggregate_change_score_per_building`
 rasterizes **all** buildings at once into a single label raster
 (`rasterio.features.rasterize`, `all_touched=True`) and computes
-per-building statistics with vectorized NumPy/pandas grouping — not a
+per-building statistics with vectorized NumPy/pandas grouping, not a
 per-building loop, which would not scale past a few thousand buildings.
 Per building/interval:
 
 - `valid_pixel_count`, `valid_fraction`
-- `changed_pixel_count`, `changed_pixel_fraction`
+- `changed_pixel_count`, `rs_changedPixelFraction`
 - `maximum_change_score`, `mean_change_score`, `percentile_95_change_score`
 - `supporting_index_count` (max over the building's pixels)
-- `mixed_pixel_flag` — set when the building's area is smaller than one
+- `mixed_pixel_flag`: set when the building's area is smaller than one
   pixel of the change raster, flagging that its evidence is diluted by
   surrounding land cover.
 
@@ -325,7 +324,7 @@ intervals and looks for the **largest persistent break**:
 
 1. Optional centered moving-average smoothing (`smoothing_window`,
    default 3 intervals).
-2. Candidate intervals are those where `changed_pixel_fraction >=
+2. Candidate intervals are those where `rs_changedPixelFraction >=
    minimum_changed_pixel_fraction` (default 0.10).
 3. Among candidates, a break is "persistent" if at least
    `minimum_persistent_years` (default 2) of the following intervals are
@@ -334,15 +333,15 @@ intervals and looks for the **largest persistent break**:
 
 The result is intentionally not a single confident year:
 
-- `change_year` — the interval's **end** year (a documented convention,
+- `rs_changeYear`: the interval's **end** year (a documented convention,
   not a claim of exact timing).
-- `change_interval_start` / `change_interval_end` — the actual bracket.
-- `change_year_uncertainty` — the interval width in years.
-- `change_year_status` — `"resolved"` (a persistent break was found),
+- `rs_changeIntervalStart` / `rs_changeIntervalEnd`. The actual bracket.
+- `rs_changeYearUncertainty`: the interval width in years.
+- `rs_changeYearStatus`: `"resolved"` (a persistent break was found),
   `"no_change"` (no candidate interval), or `"interval_only"` (fewer than
-  two intervals exist at all, e.g. only a first and last observation —
+  two intervals exist at all, e.g. only a first and last observation,
   change can still be flagged, but no year is asserted).
-- `change_confidence` — `magnitude / (magnitude + 3.0)`, clipped to
+- `rs_changeConfidence`: `magnitude / (magnitude + 3.0)`, clipped to
   `[0, 1]`, where `magnitude` is the selected break's smoothed score. This
   is a documented heuristic, not a statistically calibrated probability.
 
@@ -354,8 +353,8 @@ selected break (`built_threshold = 0.0`,
 `significant_change_threshold = 0.08`):
 
 ```text
-insufficient_data  if valid_pixel_count < 1 or change_detected is unknown
-no_change          if change_detected is False
+insufficient_data  if valid_pixel_count < 1 or rs_changeDetected is unknown
+no_change          if rs_changeDetected is False
 indeterminate      if UI before/after is unavailable, or |delta UI| < 0.08,
                     or no index supported the change
 new_construction   if UI was <= 0 before, > 0 after, and delta > 0
@@ -380,20 +379,20 @@ Implemented in `building_year.maps`.
   the data (`building_year.maps.colors.year_to_hex_color`). Missing data
   is a fixed neutral grey (`#999999`), never part of the gradient.
 - In "last change year" mode, a building with **no detected change**
-  (`change_year` is null) is colored by its own **first-urbanization**
-  year instead of the flat no-data grey — a building that hasn't changed
+  (`rs_changeYear` is null) is colored by its own **first-urbanization**
+  year instead of the flat no-data grey. A building that hasn't changed
   still has a meaningful age, and showing it as blank grey would make
   most of a typical map disappear, since the majority of buildings in any
   study area usually show no detected change. Only a building with
   neither a valid change year *nor* a valid first-urbanization year falls
   through to the no-data color. If a dataset has **no** valid
-  `change_year` values at all (e.g. the pipeline was run with
+  `rs_changeYear` values at all (e.g. the pipeline was run with
   `assign="first_urbanization"` only), every building in this mode takes
   that fallback, in which case both the mode's radio-button label and the
   legend say so explicitly (`building_year.maps.builder._build_combined_layer`).
 - The legend (`building_year.maps.legend`) always shows the gradient and
   the active mode's min/max years, updating when the color-mode radio
-  changes — the gradient image itself is shared across modes, since a
+  changes: the gradient image itself is shared across modes, since a
   colormap's color stops do not depend on the data domain, only the
   numeric labels drawn next to it do.
 
@@ -409,14 +408,14 @@ Implemented in `building_year.maps`.
 
 ## Final year columns
 
-`building_year.assign_years()` produces `first_construction_year`, `last_modification_year`,
-`year` (the most recent of the two, NaN-safe) and `year_source`.
+`building_year.assign_years()` produces `rs_firstConstructionYear`, `rs_lastModificationYear`,
+`year` (the most recent of the two, NaN-safe) and `yearSource`.
 
 - Buildings with a valid `cadaster_year` (input column, or a provider registered with
-  `register_cadaster_year_provider`; `cadaster_first_construction_year` wins if present) use it as
-  `first_construction_year`; remote sensing is skipped for them.
-- Next, buildings with a valid `survey_year` (or `survey_first_construction_year`) use that, with
-  `year_source = "survey"` and `survey_last_modification_year` as their last modification.
-- Others: first construction is WSF Evolution, else GHSL; last modification is the detected
-  `change_year` when it is later than the first construction year.
+  `register_cadaster_year_provider`, `cadaster_firstConstructionYear` wins if present) use it as
+  `rs_firstConstructionYear`. Remote sensing is skipped for them.
+- Next, buildings with a valid `survey_year` (or `survey_firstConstructionYear`) use that, with
+  `yearSource = "survey"` and `survey_lastModificationYear` as their last modification.
+- Others: first construction is WSF Evolution, else GHSL. Last modification is the detected
+  `rs_changeYear` when it is later than the first construction year.
 - Years outside 1000..current year are invalid.

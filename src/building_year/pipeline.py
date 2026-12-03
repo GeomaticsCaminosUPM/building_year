@@ -29,6 +29,7 @@ from building_year.logging_utils import get_logger
 from building_year.maps.builder import build_map
 from building_year.maps.export import save_map
 from building_year.pipeline_changes import detect_changes
+from building_year.rasters.year_raster import LAST_CHANGE_NAME, year_raster
 from building_year.pipeline_urbanization import estimate_first_urbanization
 
 logger = get_logger(__name__)
@@ -36,6 +37,7 @@ logger = get_logger(__name__)
 RESULTS_GEOPACKAGE_NAME = "buildings_first_construction_changes.gpkg"
 RESULTS_CSV_NAME = "buildings_results.csv"
 MAP_HTML_NAME = "interactive_map.html"
+YEAR_RASTER_NAME = "year_raster.tif"
 
 
 def run_pipeline(
@@ -92,9 +94,14 @@ def run_pipeline(
             max_cloud_cover_sentinel2=config.max_cloud_cover_sentinel2,
             minimum_changed_pixel_fraction=config.minimum_changed_pixel_fraction,
             minimum_persistent_years=config.minimum_persistent_years,
+            change_raster_path=cache_dir / LAST_CHANGE_NAME,
         )
 
     _write_outputs(results, output_dir)
+    try:  # raster of the latest construction/modification year over the whole AOI
+        year_raster(cache_dir, output_dir / YEAR_RASTER_NAME, aoi=aoi)
+    except Exception as exc:  # noqa: BLE001  (a missing product must not fail the run)
+        logger.warning("Year raster not written: %s", exc)
 
     map_mode = "both" if config.assign == "both" else config.assign
     fmap = build_map(results, mode=map_mode)

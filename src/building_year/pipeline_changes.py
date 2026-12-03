@@ -46,6 +46,7 @@ def detect_changes(
     max_cloud_cover_sentinel2: float = 20.0,
     minimum_changed_pixel_fraction: float = 0.10,
     minimum_persistent_years: int = 2,
+    change_raster_path: str | Path | None = None,
 ) -> gpd.GeoDataFrame:
     """Detect building-level changes from an annual Landsat+Sentinel-2 series.
 
@@ -65,15 +66,17 @@ def detect_changes(
             building/interval to count as a change candidate.
         minimum_persistent_years: Minimum number of following intervals
             that must also show change evidence.
+        change_raster_path: Optional GeoTIFF to write with the latest flagged year per pixel (input of
+            :func:`building_year.rasters.year_raster.year_raster`).
 
     Returns:
-        A copy of ``footprints`` with added columns: ``change_detected``,
-        ``change_year``, ``change_years`` (list of all candidate years),
-        ``change_year_status``, ``change_interval_start``,
-        ``change_interval_end``, ``change_year_uncertainty``,
-        ``change_confidence``, ``change_type_probable``,
-        ``changed_pixel_fraction``, ``first_observation_year``,
-        ``last_observation_year``.
+        A copy of ``footprints`` with added columns: ``rs_changeDetected``,
+        ``rs_changeYear``, ``rs_changeYears`` (list of all candidate years),
+        ``rs_changeYearStatus``, ``rs_changeIntervalStart``,
+        ``rs_changeIntervalEnd``, ``rs_changeYearUncertainty``,
+        ``rs_changeConfidence``, ``rs_changeTypeProbable``,
+        ``rs_changedPixelFraction``, ``rs_firstObservationYear``,
+        ``rs_lastObservationYear``.
     """
     del cache_dir  # reserved for future on-disk scene caching
     result = footprints.copy()
@@ -112,10 +115,12 @@ def detect_changes(
         logger.warning("Fewer than two valid years available; change year cannot be resolved")
         return _empty_change_columns(result, status="interval_only")
 
+    flags_by_year: dict = {}
     per_building_series: dict = {building_id: {"years": [], "scores": [], "fractions": [], "ui_pairs": []} for building_id in result["building_id"]}
 
     for interval in intervals:
         score_ds = combined_change_score(interval)
+        flags_by_year[interval.year_end] = (score_ds["change_flag"].values, score_ds["change_flag"])
         agg = aggregate_change_score_per_building(result, score_ds, utm_epsg, landsat_resolution_m)
         ui_before = indices_by_year[interval.year_start]["UI"]
         ui_after = indices_by_year[interval.year_end]["UI"]
@@ -124,7 +129,7 @@ def detect_changes(
             series = per_building_series[building_id]
             series["years"].append(interval.year_end)
             series["scores"].append(agg.loc[idx, "percentile_95_change_score"])
-            series["fractions"].append(agg.loc[idx, "changed_pixel_fraction"])
+            series["fractions"].append(agg.loc[idx, "rs_changedPixelFraction"])
             series["ui_pairs"].append((float(np.nanmean(ui_before.values)), float(np.nanmean(ui_after.values))))
 
     change_records = []
@@ -159,18 +164,23 @@ def detect_changes(
         change_records.append(
             {
                 "building_id": building_id,
-                "change_detected": selection.change_detected,
-                "change_year": selection.change_year,
-                "change_years": all_candidate_years,
-                "change_year_status": selection.change_year_status,
-                "change_interval_start": selection.change_interval_start,
-                "change_interval_end": selection.change_interval_end,
-                "change_year_uncertainty": selection.change_year_uncertainty,
-                "change_confidence": selection.change_confidence,
-                "change_type_probable": change_type,
-                "changed_pixel_fraction": series["fractions"][-1] if series["fractions"] else np.nan,
+                "rs_changeDetected": selection.change_detected,
+                "rs_changeYear": selection.change_year,
+                "rs_changeYears": all_candidate_years,
+                "rs_changeYearStatus": selection.change_year_status,
+                "rs_changeIntervalStart": selection.change_interval_start,
+                "rs_changeIntervalEnd": selection.change_interval_end,
+                "rs_changeYearUncertainty": selection.change_year_uncertainty,
+                "rs_changeConfidence": selection.change_confidence,
+                "rs_changeTypeProbable": change_type,
+                "rs_changedPixelFraction": series["fractions"][-1] if series["fractions"] else np.nan,
             }
         )
+
+    if change_raster_path is not None:
+        from building_year.rasters.year_raster import write_last_change_raster
+
+        write_last_change_raster(flags_by_year, change_raster_path, utm_epsg)
 
     changes_df = pd.DataFrame(change_records).set_index(result.index)
     for column in changes_df.columns:
@@ -178,11 +188,11 @@ def detect_changes(
             continue
         result[column] = changes_df[column]
 
-    result["first_observation_year"] = min(combined_composites)
-    result["last_observation_year"] = max(combined_composites)
+    result["rs_firstObservationYear"] = min(combined_composites)
+    result["rs_lastObservationYear"] = max(combined_composites)
     logger.info(
         "Change detection complete: %d/%d buildings flagged change_detected=True",
-        int((result["change_detected"] == True).sum()),  # noqa: E712
+        int((result["rs_changeDetected"] == True).sum()),  # noqa: E712
         len(result),
     )
     return result
@@ -193,23 +203,23 @@ def _empty_change_columns(footprints: gpd.GeoDataFrame, status: str = "no_change
 
     Args:
         footprints: Building footprints to attach columns to.
-        status: Value to use for ``change_year_status``.
+        status: Value to use for ``rs_changeYearStatus``.
 
     Returns:
         A copy of ``footprints`` with all change-related columns present
         but set to null/default "no evidence" values.
     """
     result = footprints.copy()
-    result["change_detected"] = None
-    result["change_year"] = np.nan
-    result["change_years"] = [[] for _ in range(len(result))]
-    result["change_year_status"] = status
-    result["change_interval_start"] = np.nan
-    result["change_interval_end"] = np.nan
-    result["change_year_uncertainty"] = np.nan
-    result["change_confidence"] = 0.0
-    result["change_type_probable"] = "insufficient_data"
-    result["changed_pixel_fraction"] = np.nan
-    result["first_observation_year"] = np.nan
-    result["last_observation_year"] = np.nan
+    result["rs_changeDetected"] = None
+    result["rs_changeYear"] = np.nan
+    result["rs_changeYears"] = [[] for _ in range(len(result))]
+    result["rs_changeYearStatus"] = status
+    result["rs_changeIntervalStart"] = np.nan
+    result["rs_changeIntervalEnd"] = np.nan
+    result["rs_changeYearUncertainty"] = np.nan
+    result["rs_changeConfidence"] = 0.0
+    result["rs_changeTypeProbable"] = "insufficient_data"
+    result["rs_changedPixelFraction"] = np.nan
+    result["rs_firstObservationYear"] = np.nan
+    result["rs_lastObservationYear"] = np.nan
     return result

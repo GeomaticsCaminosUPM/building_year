@@ -49,7 +49,7 @@ def aggregate_change_score_per_building(
     Returns:
         A DataFrame indexed like ``footprints`` with columns:
         ``valid_pixel_count``, ``valid_fraction``, ``changed_pixel_count``,
-        ``changed_pixel_fraction``, ``maximum_change_score``,
+        ``rs_changedPixelFraction``, ``maximum_change_score``,
         ``mean_change_score``, ``percentile_95_change_score``,
         ``supporting_index_count``, ``mixed_pixel_flag``.
     """
@@ -128,7 +128,7 @@ def aggregate_change_score_per_building(
             "valid_pixel_count": valid_counts,
             "valid_fraction": valid_fraction,
             "changed_pixel_count": changed_counts,
-            "changed_pixel_fraction": changed_fraction,
+            "rs_changedPixelFraction": changed_fraction,
             "maximum_change_score": max_score,
             "mean_change_score": mean_score,
             "percentile_95_change_score": p95_score,

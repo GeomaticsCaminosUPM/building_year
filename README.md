@@ -44,30 +44,30 @@ with `uv sync --group docs && uv run sphinx-build -b html docs site`.
 Read before trusting the output:
 
 1. WSF and GHSL estimate the year a **30 m / 100 m raster cell** was first
-   detected as built-up land cover — **not** a cadastral construction
+   detected as built-up land cover, **not** a cadastral construction
    date. Several nearby buildings sharing a cell will get the same year.
-2. WSF (`first_construction_wsf`) and GHSL (`first_construction_ghsl`) are
-   kept as **independent** columns; the pipeline never silently picks one
-   over the other. A `first_construction_consensus` column is provided
+2. WSF (`wsf_firstConstructionYear`) and GHSL (`ghsl_firstConstructionYear`) are
+   kept as **independent** columns. The pipeline never silently picks one
+   over the other. A `rs_firstConstructionConsensus` column is provided
    only when both agree within 10 years, and is a diagnostic, not an
    authoritative result.
 3. Small buildings smaller than one raster pixel are flagged
-   (`mixed_pixel_flag` for change rasters); their estimates are less
+   (`mixed_pixel_flag` for change rasters). Their estimates are less
    reliable because the pixel mixes signal from surrounding land cover.
-4. The `change_year` field is a **convention**: when only the start/end of
-   a persistent break interval is known, `change_year` is set to the
-   interval's end year and `change_year_uncertainty` records the interval
+4. The `rs_changeYear` field is a **convention**: when only the start/end of
+   a persistent break interval is known, `rs_changeYear` is set to the
+   interval's end year and `rs_changeYearUncertainty` records the interval
    width. When only a first and a last observation exist at all,
-   `change_year` is left null and `change_year_status="interval_only"`.
-5. `change_type_probable` is a transparent, rule-based heuristic (see
+   `rs_changeYear` is left null and `rs_changeYearStatus="interval_only"`.
+5. `rs_changeTypeProbable` is a transparent, rule-based heuristic (see
    `building_year/changes/typing.py`), not a calibrated classifier. A
    footprint layer normally does not contain buildings that have since
    been demolished, so `demolition` results should always be manually
-   reviewed — they may equally reflect an outdated footprint or a
+   reviewed: they may equally reflect an outdated footprint or a
    demolition-and-rebuild.
 6. Landsat MSS is excluded because it lacks the SWIR bands the spectral
-   indices require; only Landsat 4/5 TM, 7 ETM+ and 8/9 OLI are used.
-7. `change_confidence` is a documented heuristic score in `[0, 1]`, not a
+   indices require. Only Landsat 4/5 TM, 7 ETM+ and 8/9 OLI are used.
+7. `rs_changeConfidence` is a documented heuristic score in `[0, 1]`, not a
    statistically calibrated probability.
 
 ## Project layout
@@ -90,7 +90,7 @@ tests/
 
 ## Naming conventions
 
-Input: `cadaster_year` (or `cadaster_first_construction_year`), `cadaster_last_modification_year`, `survey_year` (or `survey_first_construction_year`), `survey_last_modification_year` and an `id` column. Output: `first_construction_year`, `last_modification_year`, `year` and `year_source` (`cadaster`, `survey`, `remote_sensing`, `none`), the per-source `first_construction_wsf` / `first_construction_ghsl` with `first_construction_difference` and `construction_date_agreement`, and the `change_*` columns. Source columns elsewhere follow `<source>_<quantity>` (`survey_`, `cadaster_`, `photo_`, ...). [Full list](https://geomaticscaminosupm.github.io/building_year/naming.html).
+Input: `cadaster_year` (or `cadaster_firstConstructionYear`), `cadaster_lastModificationYear`, `survey_year` (or `survey_firstConstructionYear`), `survey_lastModificationYear` and an `id` column. Output: `rs_firstConstructionYear`, `rs_lastModificationYear`, `year` and `yearSource` (`cadaster`, `survey`, `remote_sensing`, `none`), the per-source `wsf_firstConstructionYear` / `ghsl_firstConstructionYear` with `rs_firstConstructionDifference` and `rs_constructionDateAgreement`, and the `change_*` columns. Source columns elsewhere follow `<source>_<quantity>` (`survey_`, `cadaster_`, `photo_`, ...). [Full list](https://geomaticscaminosupm.github.io/building_year/naming.html).
 
 ## Installation
 
@@ -109,7 +109,7 @@ uv sync
 ```
 
 No API key is required. Optionally, add a Planetary Computer subscription
-key to raise the imagery-search rate limit — see [API_KEYS.md](API_KEYS.md).
+key to raise the imagery-search rate limit. See [API_KEYS.md](API_KEYS.md).
 
 ## Running the San Jose example
 
@@ -123,9 +123,9 @@ noticeable amount of data on the first run (results are cached under
 `examples/output/SanJose/cache`). Outputs are written to
 `examples/output/SanJose/`:
 
-- `buildings_first_construction_changes.gpkg`, `buildings_results.csv`
-- `interactive_map.html` — open in a browser
-- `cache/` — cropped raster cache, reused on subsequent runs
+- `buildings_first_construction_changes.gpkg`, `buildings_results.csv`, `year_raster.tif` (30 m raster over the whole AOI with the latest construction or modification year)
+- `interactive_map.html`: open in a browser
+- `cache/`: cropped raster cache, reused on subsequent runs
 
 ## Using the package directly
 
@@ -150,9 +150,9 @@ Its layer-control panel (top right) lets you:
 - Pick the **background map** from a dropdown: Google Hybrid, Google
   Satellite, Esri World Imagery, or CartoDB Positron.
 - Adjust the **background opacity** with a slider.
-- Drag the **change year slider**; the leftmost position means "no year
+- Drag the **change year slider**. The leftmost position means "no year
   selected". Moving it to a specific year outlines every building whose
-  `change_years` list includes that year in red.
+  `rs_changeYears` list includes that year in red.
 
 ## Testing
 
@@ -168,11 +168,11 @@ network access.
 ## License and attribution
 
 This project is licensed under the European Union Public Licence v1.2
-(EUPL-1.2); see [LICENSE](LICENSE).
+(EUPL-1.2). See [LICENSE](LICENSE).
 
 Downloaded products carry their own licenses/attribution requirements:
 WSF Evolution (DLR), GHS-BUILT-S (JRC/EC, CC BY 4.0), Landsat Collection 2
 (USGS, public domain), Sentinel-2 (Copernicus, free/open), and the
-background map tiles (Google terms of service for Google layers; ODbL for
-CARTO/OpenStreetMap attribution for the street basemap; Esri terms for World Imagery). Review each provider's terms
+background map tiles (Google terms of service for Google layers, ODbL for
+CARTO/OpenStreetMap attribution for the street basemap, Esri terms for World Imagery). Review each provider's terms
 before using outputs beyond development/research.

@@ -8,7 +8,7 @@ largest *persistent* break: a jump in score that is sustained for at least
 isolated spike (which is more likely to be a cloud/shadow/seasonal
 artifact). Because the true change could have happened anywhere within the
 interval bracketed by the break, the interval bounds are always kept
-alongside the single conventional ``change_year`` value (the interval's end
+alongside the single conventional ``rs_changeYear`` value (the interval's end
 year), together with an uncertainty measured in years.
 """
 

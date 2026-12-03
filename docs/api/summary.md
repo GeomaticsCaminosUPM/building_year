@@ -151,7 +151,7 @@ Dataclasses: `YearInterval`, `ChangeYearResult`, `ChangeTypeInputs`.
 
 ## `building_year.maps`
 
-- `build_map(footprints, mode="both", first_urbanization_field="first_construction_year", last_change_field="change_year", change_years_field="change_years", default_basemap_key="google_hybrid", zoom_start=16) -> folium.Map`
+- `build_map(footprints, mode="both", first_urbanization_field="rs_firstConstructionYear", last_change_field="rs_changeYear", change_years_field="rs_changeYears", default_basemap_key="google_hybrid", zoom_start=16) -> folium.Map`
   — the top-level map builder; see [Concepts §4](../concepts.md).
 - `save_map(fmap, output_path) -> Path`
 - `building_year.maps.basemaps.BASEMAPS` — tuple of `BasemapDefinition`

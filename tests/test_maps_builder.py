@@ -30,9 +30,9 @@ def _synthetic_footprints() -> gpd.GeoDataFrame:
     return gpd.GeoDataFrame(
         {
             "building_id": ["b1", "b2", "b3"],
-            "first_construction_year": [1995, 2005, None],
-            "change_year": [2010, None, 2015],
-            "change_years": [[2010], [], [2015, 2016]],
+            "rs_firstConstructionYear": [1995, 2005, None],
+            "rs_changeYear": [2010, None, 2015],
+            "rs_changeYears": [[2010], [], [2015, 2016]],
         },
         geometry=[
             _square(-84.09, 9.93, 0.0005),
@@ -80,8 +80,8 @@ def test_build_map_always_shows_legend():
 
 def test_build_map_change_legend_falls_back_when_no_change_data():
     footprints = _synthetic_footprints()
-    footprints["change_year"] = [None, None, None]
-    footprints["change_years"] = [[], [], []]
+    footprints["rs_changeYear"] = [None, None, None]
+    footprints["rs_changeYears"] = [[], [], []]
 
     fmap = build_map(footprints, mode="both")
     html = fmap.get_root().render()

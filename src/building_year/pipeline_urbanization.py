@@ -7,7 +7,7 @@ of interest, sample it at every building's representative point, and
 attach the results as separate columns. The two estimates are kept
 independent, as required by the reference methodology: this module never
 silently substitutes one for the other, and only computes an optional,
-clearly labeled ``first_construction_consensus`` diagnostic when both
+clearly labeled ``rs_firstConstructionConsensus`` diagnostic when both
 sources agree within a configurable tolerance.
 """
 
@@ -69,11 +69,11 @@ def estimate_first_urbanization(
         overwrite: Force re-download even if cached rasters exist.
 
     Returns:
-        A copy of ``footprints`` with added columns: ``first_construction_wsf``,
-        ``wsf_valid``, ``wsf_sampling_method``, ``first_construction_ghsl``,
-        ``ghsl_first_period``, ``ghsl_valid``, ``ghsl_sampling_method``,
-        ``first_construction_difference``, ``construction_date_agreement``,
-        ``first_construction_consensus``, ``first_construction_year``
+        A copy of ``footprints`` with added columns: ``wsf_firstConstructionYear``,
+        ``wsf_valid``, ``wsf_samplingMethod``, ``ghsl_firstConstructionYear``,
+        ``ghsl_firstPeriod``, ``ghsl_valid``, ``ghsl_samplingMethod``,
+        ``rs_firstConstructionDifference``, ``rs_constructionDateAgreement``,
+        ``rs_firstConstructionConsensus``, ``rs_firstConstructionYear``
         (the field used by the map: WSF if valid, else GHSL).
     """
     cache_dir = Path(cache_dir)
@@ -88,14 +88,14 @@ def estimate_first_urbanization(
             valid_max=WSF_VALID_END_YEAR,
             nodata_values=(WSF_NODATA_VALUE,),
         )
-        result["first_construction_wsf"] = wsf_sample["pixel_value"]
+        result["wsf_firstConstructionYear"] = wsf_sample["pixel_value"]
         result["wsf_valid"] = wsf_sample["valid"]
-        result["wsf_sampling_method"] = wsf_sample["sampling_method"]
+        result["wsf_samplingMethod"] = wsf_sample["sampling_method"]
     else:
         logger.warning("WSF Evolution unavailable; leaving first_construction_wsf empty")
-        result["first_construction_wsf"] = np.nan
+        result["wsf_firstConstructionYear"] = np.nan
         result["wsf_valid"] = False
-        result["wsf_sampling_method"] = "none"
+        result["wsf_samplingMethod"] = "none"
 
     ghsl_paths = download_ghsl_epochs(aoi_geometry_wgs84, cache_dir, overwrite=overwrite)
     if ghsl_paths:
@@ -116,41 +116,41 @@ def estimate_first_urbanization(
             first_epoch[newly_detected] = epoch
             first_period[newly_detected] = _period_label(epoch)
             ghsl_valid |= sample["valid"].to_numpy()
-        result["first_construction_ghsl"] = first_epoch
-        result["ghsl_first_period"] = first_period
+        result["ghsl_firstConstructionYear"] = first_epoch
+        result["ghsl_firstPeriod"] = first_period
         result["ghsl_valid"] = ghsl_valid
-        result["ghsl_sampling_method"] = "centroid"
+        result["ghsl_samplingMethod"] = "centroid"
     else:
         logger.warning("GHSL unavailable; leaving first_construction_ghsl empty")
-        result["first_construction_ghsl"] = np.nan
-        result["ghsl_first_period"] = None
+        result["ghsl_firstConstructionYear"] = np.nan
+        result["ghsl_firstPeriod"] = None
         result["ghsl_valid"] = False
-        result["ghsl_sampling_method"] = "none"
+        result["ghsl_samplingMethod"] = "none"
 
-    result["first_construction_difference"] = np.nan
-    result["construction_date_agreement"] = "unavailable"
-    result["first_construction_consensus"] = np.nan
+    result["rs_firstConstructionDifference"] = np.nan
+    result["rs_constructionDateAgreement"] = "unavailable"
+    result["rs_firstConstructionConsensus"] = np.nan
 
-    both_valid = result["first_construction_wsf"].notna() & result["first_construction_ghsl"].notna()
-    diff = (result.loc[both_valid, "first_construction_wsf"] - result.loc[both_valid, "first_construction_ghsl"]).abs()
-    result.loc[both_valid, "first_construction_difference"] = diff
+    both_valid = result["wsf_firstConstructionYear"].notna() & result["ghsl_firstConstructionYear"].notna()
+    diff = (result.loc[both_valid, "wsf_firstConstructionYear"] - result.loc[both_valid, "ghsl_firstConstructionYear"]).abs()
+    result.loc[both_valid, "rs_firstConstructionDifference"] = diff
 
     agreement = np.select(
         [diff <= _AGREEMENT_STRONG_MAX_DIFF, diff <= _AGREEMENT_MODERATE_MAX_DIFF],
         ["strong", "moderate"],
         default="weak",
     )
-    result.loc[both_valid, "construction_date_agreement"] = agreement
+    result.loc[both_valid, "rs_constructionDateAgreement"] = agreement
 
     strong_or_moderate = both_valid.copy()
     strong_or_moderate.loc[both_valid] = diff <= _AGREEMENT_MODERATE_MAX_DIFF
-    result.loc[strong_or_moderate, "first_construction_consensus"] = result.loc[
-        strong_or_moderate, ["first_construction_wsf", "first_construction_ghsl"]
+    result.loc[strong_or_moderate, "rs_firstConstructionConsensus"] = result.loc[
+        strong_or_moderate, ["wsf_firstConstructionYear", "ghsl_firstConstructionYear"]
     ].min(axis=1)
 
-    result["first_construction_year"] = result["first_construction_wsf"]
-    fallback = result["first_construction_year"].isna() & result["first_construction_ghsl"].notna()
-    result.loc[fallback, "first_construction_year"] = result.loc[fallback, "first_construction_ghsl"]
+    result["rs_firstConstructionYear"] = result["wsf_firstConstructionYear"]
+    fallback = result["rs_firstConstructionYear"].isna() & result["ghsl_firstConstructionYear"].notna()
+    result.loc[fallback, "rs_firstConstructionYear"] = result.loc[fallback, "ghsl_firstConstructionYear"]
 
     logger.info(
         "First-urbanization estimation complete: %d/%d buildings with a WSF year, %d/%d with a GHSL year",

@@ -1,36 +1,34 @@
-Naming conventions
-==================
+Naming
+======
 
-Input and output columns of ``building_year``.
+Columns that ``building_year`` reads and writes. The full project convention (camelCase words, ``_`` only after a
+prefix, ``rs_`` for remote sensing) is described in the *Naming conventions* page of ``exposure_database``.
 
-Source prefix
+Input columns
 -------------
-
-Source columns are ``<source>_<quantity>``. This package **reads** only the cadaster ones:
 
 .. list-table::
    :header-rows: 1
    :widths: 40 60
 
-   * - Input column
+   * - Column
      - Meaning
-   * - ``cadaster_year`` (or ``cadaster_first_construction_year``, which wins)
-     - construction year from the cadaster; used first, remote sensing is not run for these buildings
-   * - ``cadaster_last_modification_year``
+   * - ``cadaster_year`` or ``cadaster_firstConstructionYear`` (wins)
+     - construction year from the cadaster. Remote sensing is not run for these buildings
+   * - ``cadaster_lastModificationYear``
      - optional modification year from the cadaster
-   * - ``survey_year`` (or ``survey_first_construction_year``)
-     - construction year from your field survey; used when there is no cadaster year, remote sensing is not run
-   * - ``survey_last_modification_year``
+   * - ``survey_year`` or ``survey_firstConstructionYear``
+     - construction year from your field survey. Used when there is no cadaster year
+   * - ``survey_lastModificationYear``
      - optional modification year from the field survey
    * - ``id``
      - your building id, kept as ``building_id``
 
-Other prefixes of the project: ``photo_``, ``vantor_``, ``overture_``, ``osm_``,
-``gba_``, ``microsoft_``. Legacy ``cadastre_*`` and ``catastro_*`` columns are renamed to ``cadaster_*``.
-Years outside 1000 to the current year are treated as missing.
+Years outside 1000 to the current year are treated as missing. Old names (``cadastre_*``, ``*_first_construction_year``,
+``*_last_modification_year``) are renamed with a warning.
 
-Final year columns
-------------------
+Result columns
+--------------
 
 .. list-table::
    :header-rows: 1
@@ -38,18 +36,17 @@ Final year columns
 
    * - Column
      - Meaning
-   * - ``first_construction_year``
-     - the cadaster year if valid, else the survey year, else the WSF Evolution year, else the GHSL epoch
-   * - ``last_modification_year``
-     - ``cadaster_last_modification_year`` or ``survey_last_modification_year`` (of the source used), or the detected ``change_year`` when it is later than the first
-       construction (otherwise empty)
    * - ``year``
-     - the more recent of the two, the one that exists if only one does
-   * - ``year_source``
+     - the most recent construction or modification year of the winning tier (cadaster, then survey, then remote sensing)
+   * - ``yearSource``
      - ``cadaster``, ``survey``, ``remote_sensing`` or ``none``
+   * - ``rs_firstConstructionYear``
+     - remote sensing only: the WSF Evolution year if valid, else the GHSL epoch (empty where a cadaster or survey year decided)
+   * - ``rs_lastModificationYear``
+     - remote sensing only: the detected ``rs_changeYear`` when it is later than the first construction
 
-Per-source and diagnostic columns
----------------------------------
+Remote-sensing diagnostics
+--------------------------
 
 .. list-table::
    :header-rows: 1
@@ -57,42 +54,35 @@ Per-source and diagnostic columns
 
    * - Column
      - Meaning
-   * - ``first_construction_wsf``, ``wsf_valid``, ``wsf_sampling_method``
+   * - ``wsf_firstConstructionYear``, ``wsf_valid``, ``wsf_samplingMethod``
      - WSF Evolution year of the footprint (1985 onwards) and how it was sampled
-   * - ``first_construction_ghsl``, ``ghsl_first_period``, ``ghsl_valid``, ``ghsl_sampling_method``
+   * - ``ghsl_firstConstructionYear``, ``ghsl_firstPeriod``, ``ghsl_valid``, ``ghsl_samplingMethod``
      - first GHSL-BUILT-S epoch with built-up area, its period, and how it was sampled
-   * - ``first_construction_difference``
+   * - ``rs_firstConstructionDifference``
      - |WSF - GHSL| in years, where both exist
-   * - ``construction_date_agreement``
-     - ``strong`` (up to 5 years apart), ``moderate`` (up to 10), ``weak``, or ``unavailable``
-   * - ``first_construction_consensus``
+   * - ``rs_constructionDateAgreement``
+     - ``strong`` (up to 5 years apart), ``moderate`` (up to 10), ``weak`` or ``unavailable``
+   * - ``rs_firstConstructionConsensus``
      - the mean of WSF and GHSL where agreement is strong or moderate
-
-Change detection
-----------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 36 64
-
-   * - Column
-     - Meaning
-   * - ``change_detected``
+   * - ``rs_changeDetected``
      - ``True`` when Landsat / Sentinel-2 composites show a persistent change
-   * - ``change_year``, ``change_years``
+   * - ``rs_changeYear``, ``rs_changeYears``
      - the selected year and all candidate years
-   * - ``change_year_status``
+   * - ``rs_changeYearStatus``
      - ``resolved``, ``interval_only`` or ``no_change``
-   * - ``change_interval_start``, ``change_interval_end``, ``change_year_uncertainty``
+   * - ``rs_changeIntervalStart``, ``rs_changeIntervalEnd``, ``rs_changeYearUncertainty``
      - the interval the change falls in and its width
-   * - ``change_confidence``
+   * - ``rs_changeConfidence``
      - heuristic confidence, 0 to 1
-   * - ``change_type_probable``, ``changed_pixel_fraction``
-     - probable type of change; share of the footprint's pixels that changed
-   * - ``first_observation_year``, ``last_observation_year``
+   * - ``rs_changeTypeProbable``, ``rs_changedPixelFraction``
+     - probable type of change. Share of the footprint's pixels that changed
+   * - ``rs_firstObservationYear``, ``rs_lastObservationYear``
      - first and last year with a usable composite
 
 Files
 -----
 
-``buildings_first_construction_changes.gpkg`` holds all the columns above for the footprints of a run.
+- ``buildings_first_construction_changes.gpkg``: all the columns above for the footprints of a run.
+- ``year_raster.tif``: one 30 m raster over the whole AOI (not only the footprints) with the latest of the first
+  construction and the last modification year per pixel (0 = no built-up area). See
+  :func:`building_year.rasters.year_raster.year_raster`.

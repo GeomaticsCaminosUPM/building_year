@@ -20,7 +20,7 @@ Produces a single self-contained HTML map with:
 - A year slider, also appended into the layer-control panel, whose
   leftmost position means "no year selected"; moving it to a given year
   colors the *border* of every building that has that year in its
-  ``change_years`` list bright red, regardless of which fill-color mode
+  ``rs_changeYears`` list bright red, regardless of which fill-color mode
   is active.
 - In "last change year" mode, a building with no detected change has no
   meaningful change year to color by; rather than paint it a flat "no
@@ -165,7 +165,7 @@ def _build_combined_layer(
         layer_gdf["last_change_year"] = change_years
 
     change_years_series = footprints[change_years_field] if change_years_field in footprints.columns else None
-    layer_gdf["change_years"] = [
+    layer_gdf["rs_changeYears"] = [
         [int(y) for y in raw] if isinstance((raw := change_years_series.iloc[i]) if change_years_series is not None else None, (list, tuple)) else []
         for i in range(len(footprints))
     ]
@@ -226,9 +226,9 @@ def _build_combined_layer(
 def build_map(
     footprints: gpd.GeoDataFrame,
     mode: MapMode = "both",
-    first_urbanization_field: str = "first_construction_year",
-    last_change_field: str = "change_year",
-    change_years_field: str = "change_years",
+    first_urbanization_field: str = "rs_firstConstructionYear",
+    last_change_field: str = "rs_changeYear",
+    change_years_field: str = "rs_changeYears",
     default_basemap_key: str = "google_hybrid",
     zoom_start: int = 16,
 ) -> folium.Map:
@@ -400,5 +400,5 @@ def _popup_fields(mode: MapMode) -> list[tuple[str, str]]:
         fields.append(("First urbanization year", "first_urbanization_year"))
     if mode in ("changes", "both"):
         fields.append(("Last change year", "last_change_year"))
-        fields.append(("Change years", "change_years"))
+        fields.append(("Change years", "rs_changeYears"))
     return fields
