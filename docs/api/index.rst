@@ -12,6 +12,7 @@ A navigable summary of every public function is in :doc:`summary`.
    pipeline_urbanization
    pipeline_changes
    years
+   code_quality
    year_raster
    api_keys
    crs

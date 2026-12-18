@@ -15,6 +15,8 @@ surface-reflectance value is indistinguishable from a real dark pixel.
 
 from __future__ import annotations
 
+import datetime
+
 import numpy as np
 import odc.stac
 import pystac
@@ -29,6 +31,75 @@ logger = get_logger(__name__)
 _LANDSAT_QA_BAD_BITS = (1, 2, 3, 4, 5)
 #: Sentinel-2 SCL classes considered invalid for compositing.
 _SENTINEL2_SCL_BAD_CLASSES = (0, 1, 3, 8, 9, 10, 11)
+
+
+#: Sentinel-2 L2A quantification value (DN to reflectance).
+SENTINEL2_QUANTIFICATION_VALUE = 10000.0
+#: BOA_ADD_OFFSET of processing baseline 04.00 and later (DN units).
+SENTINEL2_BOA_ADD_OFFSET = -1000.0
+#: First sensing date processed with baseline 04.00 (offset introduced).
+SENTINEL2_OFFSET_START = datetime.date(2022, 1, 25)
+
+
+def sentinel2_boa_offset(processing_baseline: str | None, acquired: datetime.date | None = None) -> float:
+    """Return the BOA additive offset (DN units) of one Sentinel-2 L2A scene.
+
+    Planetary Computer serves the raw ESA digital numbers. From processing
+    baseline 04.00 the DN carry an offset of +1000, so
+    ``reflectance = (DN + BOA_ADD_OFFSET) / 10000`` with an offset of -1000.
+
+    Args:
+        processing_baseline: Value of the ``s2:processing_baseline`` item
+            property, for example ``"05.10"``. When missing, the date is used.
+        acquired: Acquisition date, used only without a baseline.
+
+    Returns:
+        -1000.0 for baseline 04.00 or later, 0.0 before.
+    """
+    if processing_baseline:
+        try:
+            return SENTINEL2_BOA_ADD_OFFSET if float(processing_baseline) >= 4.0 else 0.0
+        except ValueError:
+            pass
+    if acquired is not None and acquired >= SENTINEL2_OFFSET_START:
+        return SENTINEL2_BOA_ADD_OFFSET
+    return 0.0
+
+
+def sentinel2_dn_to_reflectance(dn: xr.DataArray, offset: xr.DataArray | float) -> xr.DataArray:
+    """Convert Sentinel-2 L2A digital numbers to surface reflectance.
+
+    Args:
+        dn: Digital numbers. Zero is the nodata value and becomes NaN.
+        offset: BOA additive offset in DN units, per scene or scalar.
+
+    Returns:
+        Float32 reflectance, ``(DN + offset) / 10000``.
+    """
+    dn = dn.astype("float32")
+    return ((dn.where(dn > 0) + offset) / SENTINEL2_QUANTIFICATION_VALUE).astype("float32")
+
+
+def _sentinel2_offsets_by_time(items: list[pystac.Item], times: np.ndarray) -> np.ndarray:
+    """Look up the BOA offset of each loaded time step from the STAC items."""
+    by_time: dict[np.datetime64, float] = {}
+    for item in items:
+        if item.datetime is None:
+            continue
+        key = np.datetime64(item.datetime.replace(tzinfo=None), "ns")
+        by_time[key] = min(
+            by_time.get(key, 0.0),
+            sentinel2_boa_offset(item.properties.get("s2:processing_baseline"), item.datetime.date()),
+        )
+    out = np.zeros(len(times), dtype="float32")
+    for i, t in enumerate(times):
+        key = np.datetime64(t, "ns")
+        if key in by_time:
+            out[i] = by_time[key]
+        else:
+            ts = np.datetime64(t, "D").astype(datetime.date)
+            out[i] = sentinel2_boa_offset(None, ts)
+    return out
 
 
 def _mask_landsat(dataset: xr.Dataset) -> xr.Dataset:
@@ -142,8 +213,13 @@ def build_annual_composites(
             loaded[name] = loaded[name].astype("float32") * reflectance_scale + reflectance_offset
     else:
         loaded = _mask_sentinel2(loaded)
+        offsets = xr.DataArray(
+            _sentinel2_offsets_by_time(items, loaded["time"].values),
+            dims="time",
+            coords={"time": loaded["time"]},
+        )
         for name in common_names:
-            loaded[name] = loaded[name].astype("float32") / 10000.0
+            loaded[name] = sentinel2_dn_to_reflectance(loaded[name], offsets)
 
     composites: dict[int, xr.Dataset] = {}
     years = np.unique(loaded["time"].dt.year.values)

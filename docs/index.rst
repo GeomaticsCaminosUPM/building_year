@@ -22,10 +22,6 @@ Developed by the `Advanced Geomatics group (AGA)
 `github.com/GeomaticsCaminosUPM/building_year
 <https://github.com/GeomaticsCaminosUPM/building_year>`_.
 
-.. image:: images/san_jose_map.jpg
-   :width: 100%
-   :alt: San Jose interactive map coloured by last change year
-
 Read the :ref:`scientific caveats <scientific-caveats>` before interpreting
 results: both outputs are estimates bounded by raster resolution, not
 cadastral construction dates.

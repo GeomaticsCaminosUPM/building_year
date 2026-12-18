@@ -59,7 +59,7 @@ Remote-sensing diagnostics
    * - ``ghsl_firstConstructionYear``, ``ghsl_firstPeriod``, ``ghsl_valid``, ``ghsl_samplingMethod``
      - first GHSL-BUILT-S epoch with built-up area, its period, and how it was sampled
    * - ``rs_firstConstructionDifference``
-     - |WSF - GHSL| in years, where both exist
+     - absolute WSF - GHSL difference in years, where both exist
    * - ``rs_constructionDateAgreement``
      - ``strong`` (up to 5 years apart), ``moderate`` (up to 10), ``weak`` or ``unavailable``
    * - ``rs_firstConstructionConsensus``

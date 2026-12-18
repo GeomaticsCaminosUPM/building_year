@@ -215,7 +215,7 @@ value is a real (if unusual) observation, not the same thing as "no data."
 #### 3.5 Reflectance scaling
 
 - **Landsat Collection 2 Level-2**: `reflectance = DN * 0.0000275 - 0.2`.
-- **Sentinel-2 L2A**: `reflectance = DN / 10000`.
+- **Sentinel-2 L2A**: `reflectance = (DN + BOA_ADD_OFFSET) / 10000`. Planetary Computer serves the raw ESA digital numbers (not harmonised). Scenes with processing baseline 04.00 or later (sensed from 2022-01-25) have `BOA_ADD_OFFSET = -1000`, earlier scenes have 0. The offset is chosen per scene from `s2:processing_baseline`, with the acquisition date as fallback. DN 0 is nodata.
 
 #### 3.6 Annual compositing
 
@@ -419,3 +419,22 @@ Implemented in `building_year.maps`.
 - Others: first construction is WSF Evolution, else GHSL. Last modification is the detected
   `rs_changeYear` when it is later than the first construction year.
 - Years outside 1000..current year are invalid.
+
+## Code quality
+
+`building_year.code_quality` turns the `year` column into `codeQuality`. The values are ordinal:
+`pre-code`, `low-code`, `medium-code`, `high-code`.
+
+A year table says from which year each category starts. A building built before the first listed
+year is `pre-code`. Defaults exist for Costa Rica (1974 low, 1986 moderate, 2003 high), the Dominican
+Republic (1979 low, 2011 moderate) and Guatemala (1996 low). Other countries have no table, so
+`codeQuality` stays empty. No years are guessed.
+
+Give your own years as a dict, as a dict per country or as a JSON file. Own years win over the defaults.
+
+```python
+from building_year.code_quality import code_quality_column
+
+own = {"low-code": 1970, "medium-code": 1990, "high-code": 2010}
+gdf["codeQuality"] = code_quality_column(gdf["year"], country="panama", code_years=own)
+```

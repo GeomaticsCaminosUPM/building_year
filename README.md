@@ -24,7 +24,7 @@ with the study area.
 from building_year import run_pipeline, PipelineConfig
 
 # From an AOI (footprints downloaded for you)
-gdf = run_pipeline(None, "output", aoi=(-79.52, 8.988, -79.493, 9.006),
+gdf = run_pipeline(None, "output", aoi=(-79.5279, 8.9628, -79.4918, 9.0035),
                    config=PipelineConfig(assign="first_urbanization"))
 # Or from your own file / GeoDataFrame
 gdf = run_pipeline("footprints.gpkg", "output")
@@ -82,11 +82,14 @@ src/building_year/
     maps/                    # folium interactive map (this task's "maps" subpackage)
     config.py, pipeline.py, pipeline_urbanization.py, pipeline_changes.py
 examples/
-    san_jose_example.py
-    data/SanJose/san_jose_esquivel.gpkg
-    output/SanJose/          # created by running the example
+    san_francisco_panama.ipynb
+    data/panama_aoi.geojson
 tests/
 ```
+
+## Code quality
+
+`building_year.code_quality.code_quality_column(gdf["year"], country, code_years)` gives `codeQuality` (`pre-code`, `low-code`, `medium-code`, `high-code`). Defaults exist for Costa Rica, the Dominican Republic and Guatemala. Pass your own start years for any country. Without a table the column is empty. See the concepts page.
 
 ## Naming conventions
 
@@ -111,17 +114,17 @@ uv sync
 No API key is required. Optionally, add a Planetary Computer subscription
 key to raise the imagery-search rate limit. See [API_KEYS.md](API_KEYS.md).
 
-## Running the San Jose example
+## Running the example
 
 ```bash
-uv run python examples/san_jose_example.py
+uv run --with jupyterlab jupyter lab examples/san_francisco_panama.ipynb
 ```
 
 This downloads WSF Evolution, GHSL and Landsat/Sentinel-2 imagery cropped
-to the San Jose sample area, which can take a while and transfer a
+to the example area, which can take a while and transfer a
 noticeable amount of data on the first run (results are cached under
-`examples/output/SanJose/cache`). Outputs are written to
-`examples/output/SanJose/`:
+`examples/output/cache`). Outputs are written to
+`examples/output/`:
 
 - `buildings_first_construction_changes.gpkg`, `buildings_results.csv`, `year_raster.tif` (30 m raster over the whole AOI with the latest construction or modification year)
 - `interactive_map.html`: open in a browser

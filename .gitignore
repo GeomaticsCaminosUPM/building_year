@@ -45,3 +45,20 @@ htmlcov/
 
 # Temporary executed notebook copies
 examples/_*.ipynb
+.cache/
+*$py.class
+.hypothesis/
+.tox/
+.nox/
+.eggs/
+*.egg
+.venv*/
+venv/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+examples/output/
+
+# Private examples with custom datasets. Never pushed.
+examples/private/

@@ -22,6 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Optional. Lets uv fetch private GeomaticsCaminosUPM dependencies when the
+      # secret DEPS_TOKEN exists. Delete this step once every repo is public.
+      - name: Use DEPS_TOKEN for private GitHub dependencies
+        env:
+          DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
+        run: |
+          if [ -n "$DEPS_TOKEN" ]; then
+            git config --global url."https://x-access-token:${DEPS_TOKEN}@github.com/".insteadOf "https://github.com/"
+          fi
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
@@ -29,7 +38,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y pandoc
       - run: uv sync --no-sources --group docs
       # Keep Sphinx's doctree cache (hundreds of MB) out of the published site.
-      - run: uv run --no-sync sphinx-build -b html -d "$RUNNER_TEMP/doctrees" docs site
+      - run: uv run --no-sync sphinx-build -W -b html -d "$RUNNER_TEMP/doctrees" docs site
       - run: touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
