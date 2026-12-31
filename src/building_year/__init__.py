@@ -10,7 +10,7 @@ for which footprints are downloaded automatically), this package estimates, per 
   Sentinel-2 spectral-index time series (see
   :mod:`building_year.pipeline_changes`).
 
-If no footprints are given they are downloaded with ``footprint_downloaders``
+If no footprints are given they are downloaded with ``pygeofeatures``
 (Overture > OSM > Microsoft). All remote-sensing products
 (WSF Evolution, GHSL, Landsat, Sentinel-2) are downloaded on demand,
 cropped to the buffered convex hull of the input footprints.

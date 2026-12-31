@@ -16,17 +16,18 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import rasterio
+from pyremotesensing.raster import read_stack, write_geotiff
+from pyremotesensing.resample import reproject_array
 from rasterio.enums import Resampling
-from rasterio.transform import from_origin
-from rasterio.warp import reproject
 
 from building_year.logging_utils import get_logger
-from building_year.rasters.ghsl import GHSL_BUILT_FRACTION_THRESHOLD, cell_area_m2, download_ghsl_epochs
-from building_year.rasters.wsf_evolution import (
+from building_year.rasters.products import (
+    GHSL_BUILT_FRACTION_THRESHOLD,
     WSF_NODATA_VALUE,
     WSF_VALID_END_YEAR,
     WSF_VALID_START_YEAR,
+    cell_area_m2,
+    download_ghsl_epochs,
     download_wsf_evolution,
 )
 
@@ -36,47 +37,10 @@ NODATA = 0  # uint16 raster, 0 = no built-up area / unknown
 LAST_CHANGE_NAME = "changes/last_change_year.tif"
 
 
-def write_last_change_raster(flags_by_year: dict[int, tuple[np.ndarray, "xr.DataArray"]] | dict, path, crs_epsg: int) -> Path | None:
-    """Write the latest flagged year per pixel (0 where never flagged) as a GeoTIFF.
-
-    Args:
-        flags_by_year: ``{year: (boolean_array, template)}``; ``template`` is an xarray
-            object with 1-D ``x`` and ``y`` coordinates of the common grid.
-        path: Output GeoTIFF path.
-        crs_epsg: EPSG code of the grid (the AOI's UTM zone).
-
-    Returns:
-        The path, or ``None`` when there is nothing to write.
-    """
-    if not flags_by_year:
-        return None
-    years = sorted(flags_by_year)
-    template = flags_by_year[years[0]][1]
-    x, y = np.asarray(template["x"].values, float), np.asarray(template["y"].values, float)
-    dx, dy = abs(x[1] - x[0]), abs(y[1] - y[0])
-    last = np.zeros((len(y), len(x)), dtype="uint16")
-    for year in years:  # ascending: later years overwrite
-        last[np.asarray(flags_by_year[year][0], bool)] = year
-    if y[0] < y[-1]:  # north-up
-        last = last[::-1]
-    transform = from_origin(x.min() - dx / 2, max(y.max(), y.min()) + dy / 2, dx, dy)
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with rasterio.open(path, "w", driver="GTiff", height=last.shape[0], width=last.shape[1], count=1,
-                       dtype="uint16", crs=f"EPSG:{crs_epsg}", transform=transform, nodata=NODATA,
-                       compress="deflate") as dst:
-        dst.write(last, 1)
-    return path
-
-
-def _onto(src_path, dst_shape, dst_transform, dst_crs, resampling=Resampling.nearest) -> np.ndarray:
-    """Read ``src_path`` resampled onto the destination grid."""
-    out = np.zeros(dst_shape, dtype="float32")
-    with rasterio.open(src_path) as src:
-        reproject(rasterio.band(src, 1), out, src_transform=src.transform, src_crs=src.crs,
-                  dst_transform=dst_transform, dst_crs=dst_crs, resampling=resampling,
-                  src_nodata=src.nodata, dst_nodata=0)
-    return out
+def _onto(src_path, grid, resampling=Resampling.nearest) -> np.ndarray:
+    """Read a raster resampled onto a grid, 0 where there is no data."""
+    stack, source, nodata = read_stack(src_path)
+    return reproject_array(stack[0], source.transform, source.crs, grid, resampling, src_nodata=nodata, dst_nodata=0)
 
 
 def combine_years(first: np.ndarray, last: np.ndarray | None = None) -> np.ndarray:
@@ -131,26 +95,21 @@ def year_raster(cache_dir, out_path=None, *, aoi=None, last_change_raster=None, 
         raise FileNotFoundError(f"No WSF or GHSL raster in {cache_dir}; pass `aoi` to download them")
 
     base = wsf if wsf is not None else ghsl[min(ghsl)]
-    with rasterio.open(base) as src:
-        shape, transform, crs, profile = (src.height, src.width), src.transform, src.crs, src.profile
-    first = np.zeros(shape, dtype="float32")
+    grid = read_stack(base)[1]
+    first = np.zeros(grid.shape, dtype="float32")
     if wsf is not None:
-        w = _onto(wsf, shape, transform, crs)
+        w = _onto(wsf, grid)
         first = np.where((w >= WSF_VALID_START_YEAR) & (w <= WSF_VALID_END_YEAR) & (w != WSF_NODATA_VALUE), w, 0)
     for epoch in sorted(ghsl):  # fill what WSF leaves empty with the first built-up GHSL epoch
-        g = _onto(ghsl[epoch], shape, transform, crs, Resampling.average)
+        g = _onto(ghsl[epoch], grid, Resampling.average)
         # averaged cell area on the base grid -> compare with the same built fraction of a base cell
         built = g > cell_area_m2(ghsl[epoch]) * GHSL_BUILT_FRACTION_THRESHOLD
         first = np.where((first == 0) & built, epoch, first)
-
     last = None
     change = Path(last_change_raster) if last_change_raster else cache_dir / LAST_CHANGE_NAME
     if change.exists():
-        last = _onto(change, shape, transform, crs)
+        last = _onto(change, grid)
     out = combine_years(first, last)
-    profile.update(driver="GTiff", dtype="uint16", count=1, nodata=NODATA, compress="deflate")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with rasterio.open(out_path, "w", **profile) as dst:
-        dst.write(out, 1)
+    write_geotiff(out_path, out, grid.transform, grid.crs, nodata=NODATA)
     logger.info("Year raster written to %s (%d built pixels)", out_path, int((out > 0).sum()))
     return out_path

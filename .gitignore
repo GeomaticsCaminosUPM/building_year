@@ -12,9 +12,6 @@ wheels/
 # Pipeline outputs and raster caches: keep the interactive map(s) as a
 # checked-in example artifact, ignore everything else generated at runtime
 # (GeoPackage/CSV results, raster cache).
-examples/output/**
-!examples/output/**/
-!examples/output/**/interactive_map.html
 .pytest_cache/
 
 # Local API keys, never committed
@@ -25,12 +22,10 @@ docs/_build/
 site/
 
 # Original task prompt materials, not part of the published package
-original_prompt/**
 
 # Large rasters / downloads
 *.tif
 *.tiff
-examples/output/**/*.gpkg
 
 # Local tools, caches and OS files
 .claude/
@@ -43,8 +38,6 @@ examples/output/**/*.gpkg
 htmlcov/
 *.log
 
-# Temporary executed notebook copies
-examples/_*.ipynb
 .cache/
 *$py.class
 .hypothesis/
@@ -58,7 +51,13 @@ venv/
 .idea/
 *.swp
 Thumbs.db
-examples/output/
 
-# Private examples with custom datasets. Never pushed.
-examples/private/
+# private notes, site, pages of notebook results
+*.local.md
+/site/
+*_result.html
+
+# Examples: one folder each. Downloads and results stay in its data/.
+!examples/*/data/
+examples/*/data/*
+!examples/*/data/panama_aoi.geojson

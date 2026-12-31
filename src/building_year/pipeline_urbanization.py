@@ -1,8 +1,7 @@
 """First-urbanization estimation from WSF Evolution and GHSL.
 
 Orchestrates the two independent raster products described in
-:mod:`building_year.rasters.wsf_evolution` and
-:mod:`building_year.rasters.ghsl`: download/crop each product to the area
+:mod:`building_year.rasters.products`: each product cropped to the area
 of interest, sample it at every building's representative point, and
 attach the results as separate columns. The two estimates are kept
 independent, as required by the reference methodology: this module never
@@ -17,20 +16,19 @@ from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
-import rasterio
+import pandas as pd
+from pyremotesensing.raster import read_stack
+from pyremotesensing.zonal import sample_at_polygons
 from shapely.geometry.base import BaseGeometry
 
 from building_year.logging_utils import get_logger
-from building_year.rasters.ghsl import (
+from building_year.rasters.products import (
     GHSL_BUILT_FRACTION_THRESHOLD,
-    cell_area_m2,
-    download_ghsl_epochs,
-)
-from building_year.rasters.sampling import sample_raster_at_buildings
-from building_year.rasters.wsf_evolution import (
     WSF_NODATA_VALUE,
     WSF_VALID_END_YEAR,
     WSF_VALID_START_YEAR,
+    cell_area_m2,
+    download_ghsl_epochs,
     download_wsf_evolution,
 )
 
@@ -51,6 +49,18 @@ def _period_label(epoch: int) -> str:
         A label such as ``"1990_1995"``.
     """
     return f"{epoch}_{epoch + 5}"
+
+
+def _sample(footprints: gpd.GeoDataFrame, raster_path: Path) -> pd.DataFrame:
+    """Value of a raster at each building, ``valid`` False on NoData."""
+    stack, grid, nodata = read_stack(raster_path)
+    # NoData stays a number while sampling, so a building is not moved to a neighbouring pixel
+    sample = sample_at_polygons(footprints, stack[0], grid)
+    values = sample["value"]
+    valid = values.notna() if nodata is None else values.notna() & (values != nodata)
+    return pd.DataFrame({
+        "pixel_value": values.where(valid), "valid": valid, "sampling_method": sample["sampling_method"],
+    })
 
 
 def estimate_first_urbanization(
@@ -81,13 +91,10 @@ def estimate_first_urbanization(
 
     wsf_path = download_wsf_evolution(aoi_geometry_wgs84, cache_dir, overwrite=overwrite)
     if wsf_path is not None:
-        wsf_sample = sample_raster_at_buildings(
-            footprints,
-            wsf_path,
-            valid_min=WSF_VALID_START_YEAR,
-            valid_max=WSF_VALID_END_YEAR,
-            nodata_values=(WSF_NODATA_VALUE,),
-        )
+        wsf_sample = _sample(footprints, wsf_path)
+        in_range = wsf_sample["pixel_value"].between(WSF_VALID_START_YEAR, WSF_VALID_END_YEAR)
+        wsf_sample["valid"] &= in_range & (wsf_sample["pixel_value"] != WSF_NODATA_VALUE)
+        wsf_sample["pixel_value"] = wsf_sample["pixel_value"].where(wsf_sample["valid"])
         result["wsf_firstConstructionYear"] = wsf_sample["pixel_value"]
         result["wsf_valid"] = wsf_sample["valid"]
         result["wsf_samplingMethod"] = wsf_sample["sampling_method"]
@@ -103,13 +110,7 @@ def estimate_first_urbanization(
         first_period = np.array([None] * len(footprints), dtype=object)
         ghsl_valid = np.zeros(len(footprints), dtype=bool)
         for epoch in sorted(ghsl_paths):
-            with rasterio.open(ghsl_paths[epoch]) as _src:
-                raster_nodata = _src.nodata
-            sample = sample_raster_at_buildings(
-                footprints,
-                ghsl_paths[epoch],
-                nodata_values=(raster_nodata,) if raster_nodata is not None else (),
-            )
+            sample = _sample(footprints, ghsl_paths[epoch])
             threshold_m2 = cell_area_m2(ghsl_paths[epoch]) * GHSL_BUILT_FRACTION_THRESHOLD
             is_built = sample["valid"].to_numpy() & (sample["pixel_value"].to_numpy() > threshold_m2)
             newly_detected = is_built & np.isnan(first_epoch)

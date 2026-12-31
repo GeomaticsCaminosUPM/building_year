@@ -2,13 +2,14 @@
 
 Rules (documented, deterministic):
 
-* **Cadaster first.** Buildings with a valid ``cadaster_year`` (or ``cadaster_firstConstructionYear``,
-  which wins; from the input data or from a registered cadaster provider, see
-  :func:`register_cadaster_year_provider`) get ``yearSource = "cadaster"``. Remote sensing is NOT run
-  for them. An optional ``cadaster_lastModificationYear`` is their modification year.
-* **Field survey next.** Buildings without a cadaster year but with a valid ``survey_year`` (or
-  ``survey_firstConstructionYear``) get ``yearSource = "survey"``; ``survey_lastModificationYear``
-  is their modification year.
+* **Field survey first.** Buildings with a valid ``survey_year`` (or ``survey_firstConstructionYear``,
+  which wins) get ``yearSource = "survey"``. An optional ``survey_lastModificationYear`` is their
+  modification year.
+* **Cadaster next.** Buildings without a survey year but with a valid ``cadaster_year`` (or
+  ``cadaster_firstConstructionYear``, which wins; from the input data or from a registered cadaster
+  provider, see :func:`register_cadaster_year_provider`) get ``yearSource = "cadaster"``;
+  ``cadaster_lastModificationYear`` is their modification year. Remote sensing is NOT run for
+  buildings with a survey or cadaster year.
 * **Remote sensing for the rest.** ``rs_firstConstructionYear`` is the WSF Evolution year if valid,
   else the GHSL epoch (see :mod:`building_year.pipeline_urbanization`). ``rs_lastModificationYear`` is the
   detected ``rs_changeYear`` (see :mod:`building_year.pipeline_changes`) when
@@ -16,7 +17,7 @@ Rules (documented, deterministic):
   construction year (a change at or before it is construction itself, not a
   modification); otherwise NaN. ``yearSource = "remote_sensing"``.
 * ``rs_firstConstructionYear`` and ``rs_lastModificationYear`` are always the remote-sensing values (empty for
-  buildings that have a cadaster or survey year, where remote sensing is not run).
+  buildings that have a survey or cadaster year, where remote sensing is not run).
 * ``year`` is the most recent construction or modification year of the winning tier (NaN-safe: the one that
   exists). Buildings with no information get NaN and ``yearSource = "none"``.
 
@@ -107,7 +108,7 @@ def _clean_year(values) -> pd.Series:
 
 
 def compose_years(df: pd.DataFrame) -> pd.DataFrame:
-    """Compute the final year columns from cadaster and remote-sensing columns.
+    """Compute the final year columns from survey, cadaster and remote-sensing columns.
 
     Args:
         df: Frame that may contain ``cadaster_year`` (or ``cadaster_firstConstructionYear``),
@@ -118,7 +119,7 @@ def compose_years(df: pd.DataFrame) -> pd.DataFrame:
     Returns:
         Copy of ``df`` with ``rs_firstConstructionYear``,
         ``rs_lastModificationYear``, ``year`` (float, NaN if unknown) and
-        ``yearSource`` (``cadaster``/``survey``/``remote_sensing``/``none``).
+        ``yearSource`` (``survey``/``cadaster``/``remote_sensing``/``none``).
     """
     out = rename_legacy(df)
     idx = out.index
@@ -127,7 +128,7 @@ def compose_years(df: pd.DataFrame) -> pd.DataFrame:
     def col(name):
         return _clean_year(out[name]).set_axis(idx) if name in out else nan
 
-    # ground truth, best first: cadaster, then field survey
+    # ground truth, best first: field survey, then cadaster
     cad = col("cadaster_firstConstructionYear").fillna(col("cadaster_year"))
     cad_mod = col("cadaster_lastModificationYear")
     sur = col("survey_firstConstructionYear").fillna(col("survey_year"))
@@ -136,19 +137,19 @@ def compose_years(df: pd.DataFrame) -> pd.DataFrame:
     change = col("rs_changeYear")
     detected = out["rs_changeDetected"].fillna(False).astype(bool) if "rs_changeDetected" in out else pd.Series(False, index=idx)
 
-    has_cad = cad.notna()
-    has_sur = ~has_cad & sur.notna()
-    first = cad.where(has_cad, sur.where(has_sur, rs_first))
+    has_sur = sur.notna()
+    has_cad = ~has_sur & cad.notna()
+    first = sur.where(has_sur, cad.where(has_cad, rs_first))
     rs_mod = change.where(detected & (first.isna() | (change > first)))
-    last = cad_mod.where(has_cad, sur_mod.where(has_sur, rs_mod))
+    last = sur_mod.where(has_sur, cad_mod.where(has_cad, rs_mod))
     # A modification year before the construction year is inconsistent.
     last = last.where(~(last <= first))
 
     year = pd.concat([first, last], axis=1).max(axis=1)
-    source = np.where(has_cad, "cadaster", np.where(has_sur, "survey", np.where(year.notna(), "remote_sensing", "none")))
+    source = np.where(has_sur, "survey", np.where(has_cad, "cadaster", np.where(year.notna(), "remote_sensing", "none")))
 
     out["rs_firstConstructionYear"] = rs_first
-    out["rs_lastModificationYear"] = rs_mod.where(~has_cad & ~has_sur)
+    out["rs_lastModificationYear"] = rs_mod.where(~has_sur & ~has_cad)
     out["year"] = year
     out["yearSource"] = source
     return out
@@ -166,8 +167,8 @@ def assign_years(
 ) -> gpd.GeoDataFrame:
     """Assign ``rs_firstConstructionYear``, ``rs_lastModificationYear`` and ``year``.
 
-    Cadaster years (column ``cadaster_year`` or registered providers) are used
-    where available; WSF/GHSL/change detection runs only for the other
+    Survey years come first, then cadaster years (column ``cadaster_year`` or
+    registered providers); WSF/GHSL/change detection runs only for the other
     buildings. See the module docstring for the exact rules.
 
     Args:
@@ -210,13 +211,13 @@ def assign_years(
         gdf = gdf.drop(columns=[c for c in ("cadaster_year", "cadaster_firstConstructionYear",
                                             "cadaster_lastModificationYear") if c in gdf])
 
-    # buildings with a cadaster or survey year do not need remote sensing
+    # buildings with a survey or cadaster year do not need remote sensing
     known = pd.Series(False, index=gdf.index)
     for name in ("cadaster_year", "cadaster_firstConstructionYear", "survey_year", "survey_firstConstructionYear"):
         if name in gdf and not (name.startswith("cadaster") and not use_cadaster):
             known |= _clean_year(gdf[name]).set_axis(gdf.index).notna()
     needs_rs = ~known
-    logger.info("Years: %d from cadaster or survey, %d need remote sensing", int(known.sum()), int(needs_rs.sum()))
+    logger.info("Years: %d from survey or cadaster, %d need remote sensing", int(known.sum()), int(needs_rs.sum()))
 
     result = gdf
     if needs_rs.any():

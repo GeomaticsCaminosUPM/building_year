@@ -29,15 +29,15 @@ def test_all_missing():
     assert np.isnan(o["year"][0]) and o["yearSource"][0] == "none"
 
 
-def test_survey_year_ranks_between_cadaster_and_remote_sensing():
+def test_survey_year_ranks_above_cadaster():
     df = pd.DataFrame({
-        "cadaster_year": [1950, np.nan, np.nan, np.nan],
-        "survey_year": [1960, 1970, np.nan, np.nan],
-        "survey_lastModificationYear": [1990, 1995, np.nan, np.nan],
+        "cadaster_year": [1950, 1940, np.nan, np.nan],
+        "survey_year": [np.nan, 1970, np.nan, np.nan],
+        "survey_lastModificationYear": [np.nan, 1995, np.nan, np.nan],
         "rs_firstConstructionYear": [2000, 2000, 1985, np.nan],  # remote sensing
     })
     o = compose_years(df)
-    assert o["year"].tolist()[:3] == [1950, 1995, 1985]   # cadaster > survey > remote sensing
+    assert o["year"].tolist()[:3] == [1950, 1995, 1985]   # survey > cadaster > remote sensing
     assert o["yearSource"].tolist() == ["cadaster", "survey", "remote_sensing", "none"]
     # rs_* columns only hold remote-sensing values: empty where cadaster or survey decided
     assert np.isnan(o["rs_lastModificationYear"][1]) and o["rs_firstConstructionYear"][2] == 1985

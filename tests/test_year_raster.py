@@ -2,10 +2,9 @@
 
 import numpy as np
 import rasterio
-import xarray as xr
 from rasterio.transform import from_origin
 
-from building_year.rasters.year_raster import combine_years, write_last_change_raster, year_raster
+from building_year.rasters.year_raster import combine_years, year_raster
 
 
 def _tif(path, arr, res=30.0, crs="EPSG:32617"):
@@ -31,14 +30,3 @@ def test_year_raster_from_cached_products(tmp_path):
     with rasterio.open(out) as r:
         a = r.read(1)
     assert a[0, 0] == 2018 and a[0, 1] == 1990 and a[3, 3] == 2005 and a[2, 2] == 0
-
-
-def test_write_last_change_raster_keeps_the_latest_flag(tmp_path):
-    x, y = np.arange(3) * 30.0 + 500015, np.arange(3)[::-1] * 30.0 + 999915
-    da = xr.DataArray(np.zeros((3, 3)), coords={"y": y, "x": x}, dims=("y", "x"))
-    f1 = np.zeros((3, 3), bool); f1[0, 0] = True
-    f2 = np.zeros((3, 3), bool); f2[0, 0] = True; f2[1, 1] = True
-    p = write_last_change_raster({2005: (f1, da), 2010: (f2, da)}, tmp_path / "c.tif", 32617)
-    with rasterio.open(p) as r:
-        a = r.read(1)
-    assert a[0, 0] == 2010 and a[1, 1] == 2010 and a[2, 2] == 0

@@ -1,0 +1,153 @@
+site_name: building_year
+site_url: https://geomaticscaminosupm.github.io/building_year/
+site_description: "First construction and change years of buildings from satellite data."
+repo_url: https://github.com/GeomaticsCaminosUPM/building_year
+repo_name: GeomaticsCaminosUPM/building_year
+edit_uri: edit/main/docs/
+exclude_docs: |
+  gen_api.py
+  requirements.txt
+  *.local.md
+
+theme:
+  name: material
+  custom_dir: overrides
+  font:
+    text: Inter
+    code: JetBrains Mono
+  favicon: assets/favicon.svg
+  icon:
+    repo: fontawesome/brands/github
+    logo: material/calendar-clock
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: white
+      accent: deep purple
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: deep purple
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+extra:
+  accent: "#4B3F8F"
+  api:
+    package: building_year
+    src: src
+    topics:
+      Run: [pipeline, config, years, code_quality]
+      Steps: [pipeline_urbanization, pipeline_changes, footprints, rasters, changes]
+      Map: [maps]
+      Support: [logging_utils]
+
+plugins:
+  - search
+  - gen-files:
+      scripts:
+        - docs/gen_api.py
+  - literate-nav:
+      nav_file: SUMMARY.md
+  - mkdocs-jupyter:
+      include: ["*.ipynb"]
+      include_source: true
+      ignore_h1_titles: true
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          inventories:
+            - https://docs.python.org/3/objects.inv
+          options:
+            docstring_style: google
+            docstring_section_style: table
+            docstring_options:
+              warn_missing_types: false
+              warn_unknown_params: false
+            show_root_heading: false
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_source: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            members_order: source
+            summary: true
+            filters: ["!^_"]
+            heading_level: 2
+
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+  - User guide:
+      - First construction year: guide/urbanization.md
+      - Change detection: guide/changes.md
+      - Final year and code quality: guide/years.md
+      - Columns and files: guide/columns.md
+      - Map: guide/map.md
+  - Examples:
+      - "Panama City: building years": examples/san_francisco_panama.ipynb
+  - How it works:
+      - theory/index.md
+      - References: theory/references.md
+  - API reference: api/
+  - Citation and licence: citation.md
+  - Contributing: https://github.com/GeomaticsCaminosUPM/building_year/blob/main/CONTRIBUTING.md

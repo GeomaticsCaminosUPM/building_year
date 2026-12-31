@@ -57,12 +57,12 @@ def load_building_footprints(
     Args:
         path: Vector file (GeoPackage, GeoJSON, Shapefile, GeoParquet) or a
             GeoDataFrame of footprints. ``None`` downloads footprints for
-            ``aoi`` with :func:`footprint_downloaders.download_footprints`.
+            ``aoi`` with :func:`pygeofeatures.buildings.load_footprints`.
         id_field: Name of an existing column to reuse as the stable
             ``building_id``. If ``None`` or not unique, a new sequential
             identifier is generated.
         aoi: Area of interest for the automatic download (see above).
-        sources: Footprint sources for the automatic download.
+        sources: Keys of ``pygeofeatures.buildings.SOURCES``, best first, for the automatic download.
         cache_dir: Cache directory for the automatic download.
 
     Returns:
@@ -78,10 +78,15 @@ def load_building_footprints(
     if path is None:
         if aoi is None:
             raise ValueError("Provide footprints or an aoi to download them for.")
-        from footprint_downloaders import download_footprints
+        from pygeofeatures.buildings import load_footprints
+        from pygeofeatures.osm.areas import as_area
 
         logger.info("Downloading building footprints for the AOI")
-        gdf = download_footprints(aoi, sources, cache_dir=cache_dir, verbose=False)
+        gdf = load_footprints(
+            as_area(gpd.read_file(aoi) if isinstance(aoi, (str, Path)) else aoi),
+            sources=[sources] if isinstance(sources, str) else sources,
+            cache_dir=cache_dir,
+        )[["geometry", "source"]]
         if gdf.empty:
             raise ValueError("No footprints found in the AOI.")
     elif isinstance(path, gpd.GeoDataFrame):

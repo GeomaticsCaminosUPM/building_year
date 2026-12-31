@@ -53,7 +53,7 @@ def run_pipeline(
     Args:
         footprints_path: Vector file path or GeoDataFrame of building
             footprints. ``None`` downloads them for ``aoi`` with
-            ``footprint_downloaders``.
+            ``pygeofeatures``.
         output_dir: Directory where all outputs (GeoPackage, CSV, cache,
             interactive map) are written. Created if it does not exist.
         config: Pipeline options; defaults to :class:`PipelineConfig`
