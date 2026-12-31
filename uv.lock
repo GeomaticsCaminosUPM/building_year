@@ -354,7 +354,7 @@ name = "brotlicffi"
 version = "1.2.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cffi" },
+    { name = "cffi", marker = "python_full_version < '3.14' or platform_python_implementation == 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/92/8b/10c6c4bac3a7d292707c9b879b8b3bb7f6c8ca5db5e6dff559bd9d59d45e/brotlicffi-1.2.1.0.tar.gz", hash = "sha256:5d0b89e959f643aab4c58c15c06e1e87b6f6605e5e88c3c1c28f5ce1c58c4e5f", size = 479661, upload-time = "2026-10-22T16:19:33.199Z" }
 wheels = [
@@ -418,7 +418,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "branca", specifier = ">=0.7" },
-    { name = "fancymaps", extras = ["notebook", "raster"], marker = "extra == 'viz'", git = "https://github.com/CityScope/fancymaps?rev=more-sources-and-layers" },
+    { name = "fancymaps", extras = ["notebook", "raster"], marker = "extra == 'viz'", git = "https://github.com/CityScope/fancymaps.git" },
     { name = "folium", specifier = ">=0.16" },
     { name = "geopandas", specifier = ">=0.14" },
     { name = "ipykernel", marker = "extra == 'viz'", specifier = ">=6.29" },
@@ -427,8 +427,8 @@ requires-dist = [
     { name = "nbformat", marker = "extra == 'viz'", specifier = ">=5" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.1" },
-    { name = "pycensus", git = "https://github.com/CityScope/pyCensus?rev=more-sources-and-layers" },
-    { name = "pygeofeatures", git = "https://github.com/CityScope/pyGeoFeatures?rev=more-sources-and-layers" },
+    { name = "pycensus", git = "https://github.com/CityScope/pyCensus.git" },
+    { name = "pygeofeatures", git = "https://github.com/CityScope/pyGeoFeatures.git" },
     { name = "pyproj", specifier = ">=3.6" },
     { name = "pyremotesensing", extras = ["series"], git = "https://github.com/GeomaticsCaminosUPM/pyremotesensing" },
     { name = "pystac-client", specifier = ">=0.7" },
@@ -976,7 +976,7 @@ wheels = [
 [[package]]
 name = "fancymaps"
 version = "0.1.0"
-source = { git = "https://github.com/CityScope/fancymaps?rev=more-sources-and-layers#ffa71993604e59a32c27812b598d98f7dcd28104" }
+source = { git = "https://github.com/CityScope/fancymaps.git#2c4303e6b23a9dc14428c2108219b5b92875d417" }
 dependencies = [
     { name = "branca" },
     { name = "folium" },
@@ -1150,7 +1150,7 @@ wheels = [
 [[package]]
 name = "geohierarchy"
 version = "1.0.0"
-source = { git = "https://github.com/CityScope/geohierarchy?rev=more-sources-and-layers#39fc2da45fb2c67228feb708cb2ba6c4eb94a427" }
+source = { git = "https://github.com/CityScope/geohierarchy.git#eeadabcab36fdd338e1a668060a74c2bde058d5e" }
 dependencies = [
     { name = "fiona" },
     { name = "geopandas" },
@@ -2907,7 +2907,7 @@ wheels = [
 [[package]]
 name = "pycensus"
 version = "1.1.0"
-source = { git = "https://github.com/CityScope/pyCensus?rev=more-sources-and-layers#210e6c80425b3137981b19eb7389853ba15914da" }
+source = { git = "https://github.com/CityScope/pyCensus.git#4f8b14fde92fecd7794b971d816d4d83f4323da7" }
 dependencies = [
     { name = "geohierarchy" },
     { name = "geopandas" },
@@ -2929,6 +2929,7 @@ dependencies = [
     { name = "shapely" },
     { name = "tqdm" },
     { name = "us" },
+    { name = "xlrd" },
 ]
 
 [[package]]
@@ -3140,7 +3141,7 @@ wheels = [
 [[package]]
 name = "pygeofeatures"
 version = "0.1.0"
-source = { git = "https://github.com/CityScope/pyGeoFeatures?rev=more-sources-and-layers#fd7af91b3d5f7f2524b056c15050e96af26c05ff" }
+source = { git = "https://github.com/CityScope/pyGeoFeatures.git#5f9553f185afbfbf35870bf1a4a902ccfa83047c" }
 dependencies = [
     { name = "duckdb" },
     { name = "geohierarchy" },
@@ -4812,6 +4813,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ea/96/3f7bdd00e505ec3698903415b30135024703e017b28c6b61f98da3193b0d/xarray-2026.7.0.tar.gz", hash = "sha256:361b495928fdbf5b58d0969bb6775339019da5e93ca74d61ddf4eb5edd6ce604", size = 3145348, upload-time = "2026-07-09T17:38:26.515Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/57/5b/28365212062939d213802e5e5fe855cdb231e1c2a93254ba1690066504e3/xarray-2026.7.0-py3-none-any.whl", hash = "sha256:bf9dd130b93806dc78e90c1b7ac24851b31557b888674c53622235691cf21824", size = 1426778, upload-time = "2026-07-09T17:38:24.224Z" },
+]
+
+[[package]]
+name = "xlrd"
+version = "2.0.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/5a/377161c2d3538d1990d7af382c79f3b2372e880b65de21b01b1a2b78691e/xlrd-2.0.2.tar.gz", hash = "sha256:08b5e25de58f21ce71dc7db3b3b8106c1fa776f3024c54e45b45b374e89234c9", size = 100167, upload-time = "2025-06-14T08:46:39.039Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1a/62/c8d562e7766786ba6587d09c5a8ba9f718ed3fa8af7f4553e8f91c36f302/xlrd-2.0.2-py2.py3-none-any.whl", hash = "sha256:ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9", size = 96555, upload-time = "2025-06-14T08:46:37.766Z" },
 ]
 
 [[package]]

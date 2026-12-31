@@ -8,6 +8,6 @@ pandas>=2.1
 folium>=0.16
 branca>=0.7
 pyremotesensing[series] @ git+https://github.com/GeomaticsCaminosUPM/pyremotesensing.git
-pygeofeatures @ git+https://github.com/CityScope/pyGeoFeatures.git@more-sources-and-layers
-pycensus @ git+https://github.com/CityScope/pyCensus.git@more-sources-and-layers
+pygeofeatures @ git+https://github.com/CityScope/pyGeoFeatures.git
+pycensus @ git+https://github.com/CityScope/pyCensus.git
 matplotlib>=3.8

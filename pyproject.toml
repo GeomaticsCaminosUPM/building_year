@@ -26,12 +26,12 @@ dependencies = [
     "branca>=0.7",
     "pystac-client>=0.7",
     "pyremotesensing[series] @ git+https://github.com/GeomaticsCaminosUPM/pyremotesensing",
-    "pygeofeatures @ git+https://github.com/CityScope/pyGeoFeatures@more-sources-and-layers",
-    "pycensus @ git+https://github.com/CityScope/pyCensus@more-sources-and-layers",
+    "pygeofeatures @ git+https://github.com/CityScope/pyGeoFeatures.git",
+    "pycensus @ git+https://github.com/CityScope/pyCensus.git",
 ]
 
 [project.optional-dependencies]
-viz = ["fancymaps[notebook,raster] @ git+https://github.com/CityScope/fancymaps@more-sources-and-layers", "ipykernel>=6.29", "nbconvert>=7", "nbformat>=5"]
+viz = ["fancymaps[notebook,raster] @ git+https://github.com/CityScope/fancymaps.git", "ipykernel>=6.29", "nbconvert>=7", "nbformat>=5"]
 
 [dependency-groups]
 dev = [
